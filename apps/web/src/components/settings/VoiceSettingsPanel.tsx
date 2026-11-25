@@ -1518,6 +1518,30 @@ export function VoiceSettingsPanel() {
             </Select>
           }
         />
+        <SettingsRow
+          {...setting("voice-auto-send")}
+          title={gt("Send when you stop talking")}
+          description={gt("Send the message automatically once dictation hears you stop.")}
+          control={
+            <Switch
+              aria-label={gt("Send when you stop talking")}
+              checked={settings.voiceAutoSend}
+              onCheckedChange={(checked) => void updateClientSettings({ voiceAutoSend: checked })}
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("voice-replies")}
+          title={gt("Read replies aloud")}
+          description={gt("Speak each finished reply with your system voice.")}
+          control={
+            <Switch
+              aria-label={gt("Read replies aloud")}
+              checked={settings.voiceReplies}
+              onCheckedChange={(checked) => void updateClientSettings({ voiceReplies: checked })}
+            />
+          }
+        />
       </SettingsSection>
 
       <SettingsSection id="voice-transcription" title={gt("Transcription")}>

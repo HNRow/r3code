@@ -639,6 +639,18 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("speech voice keyboard hotkey hold toggle auto")],
   },
   {
+    id: "voice-auto-send",
+    title: msg("Send when you stop talking"),
+    to: "/settings/voice",
+    searchTerms: [msg("speech voice dictation pause silence auto send submit hands free")],
+  },
+  {
+    id: "voice-replies",
+    title: msg("Read replies aloud"),
+    to: "/settings/voice",
+    searchTerms: [msg("speech voice text to speech tts read aloud reply")],
+  },
+  {
     id: "speech-language",
     title: msg("Transcription language"),
     to: "/settings/voice",

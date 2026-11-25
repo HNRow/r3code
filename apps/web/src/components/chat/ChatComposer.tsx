@@ -279,6 +279,8 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { Kbd } from "../ui/kbd";
 import { useSoftwareKeyboardOpen } from "../../hooks/useSoftwareKeyboardOpen";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { useVoiceAutoSend } from "../../speech/useVoiceAutoSend";
+import { useCancelSpeechWhileDictating } from "../../speech/useVoiceReplies";
 import { usePanelAnimationSettings } from "../../panelAnimations";
 import { readEnvironmentScope, readPreparedConnection } from "../../state/session";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
@@ -2301,6 +2303,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       options?: { readonly afterDictation?: boolean },
     ) => void
   >(() => {});
+  // 说完自动发送：安静判定后走与手动发送相同的排队路径，转录提交即发出。
+  useVoiceAutoSend({
+    phase: speechInput.state.phase,
+    level: speechInput.level,
+    recordingStartedAt: speechInput.recordingStartedAt,
+    onSilence: () => submitComposerRef.current(),
+  });
+  useCancelSpeechWhileDictating(speechInput.state.phase);
   const submitComposer = (
     event?: { preventDefault: () => void },
     dispatchMode?: ComposerDispatchMode,
