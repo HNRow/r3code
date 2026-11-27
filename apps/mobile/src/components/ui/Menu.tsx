@@ -13,6 +13,7 @@ import { useAppearancePreferences } from "../../features/settings/appearance/App
 import { withMenuActionIconColors } from "../../lib/menu-action-colors";
 import { translateMenuActions } from "../../lib/menu-action-translation";
 import { useMessages } from "gt-react-native";
+import { perfProbe } from "../../features/development/perf-probe-hooks";
 import type { MenuProps } from "./Menu.types";
 
 const ThemedMenuView = withUniwind(
@@ -102,6 +103,13 @@ export function Menu(props: MenuProps) {
       }
     };
   }
+  const { onPressAction } = props;
+  const probe = perfProbe;
+  if (probe && onPressAction)
+    menuProps.onPressAction = (event) => {
+      probe.menuAction();
+      onPressAction(event);
+    };
   const translatedActions = translateMenuActions(actions, m);
   return (
     <ThemedMenuView

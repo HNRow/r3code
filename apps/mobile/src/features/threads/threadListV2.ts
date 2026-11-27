@@ -310,6 +310,19 @@ export function resolveThreadListV2Status(
   return "ready";
 }
 
+export function threadListV2ShowMoreAccessibilityLabel(
+  hiddenCount: number,
+  resolve: MessageResolver = m,
+): string {
+  const count = Math.min(hiddenCount, THREAD_LIST_V2_SETTLED_PAGE_COUNT);
+  return resolve(
+    count === 1
+      ? msg("Show {count} more settled thread")
+      : msg("Show {count} more settled threads"),
+    { count },
+  );
+}
+
 export function threadListV2RowAccessibilityLabel(
   input: {
     readonly title: string;
