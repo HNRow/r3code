@@ -23,6 +23,7 @@ import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 
 import { claudeAccountConfigPath, readClaudeOauthAccount } from "../claudeResetCredits.ts";
 import { ProviderDriverError } from "../Errors.ts";
+import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
 
 type ClaudeSkillScope = "user" | "project";
 
@@ -208,8 +209,9 @@ const findPluginRepositoryRoot = Effect.fnUntraced(function* (cwd: string) {
   const gitFile = yield* fileSystem
     .readFileString(path.join(root, ".git"))
     .pipe(Effect.orElseSucceed(() => ""));
-  if (!gitFile.trim().startsWith("gitdir:")) return root;
-  const gitDirectory = path.resolve(root, gitFile.trim().slice(7).trim());
+  const gitFileTarget = parseGitfileTarget(gitFile);
+  if (gitFileTarget === undefined) return root;
+  const gitDirectory = path.resolve(root, gitFileTarget);
   const commonFile = yield* fileSystem
     .readFileString(path.join(gitDirectory, "commondir"))
     .pipe(Effect.orElseSucceed(() => ""));
@@ -285,6 +287,7 @@ const readSkillSettings = Effect.fn("readSkillSettings")(function* (
   const enabledPlugins = new Map<string, boolean>();
   const managedPluginNames = new Set<string>();
   const managedPaths = new Set(claudeManagedSettingsPaths(path, platform, environment));
+  const diagnostics: string[] = [];
   let syncedPluginsHidden = false;
   const repositoryRoot = cwd === undefined ? undefined : yield* findRepositoryRoot(cwd);
   const projectSettingsPath =
@@ -298,26 +301,27 @@ const readSkillSettings = Effect.fn("readSkillSettings")(function* (
     environment,
     repositoryRoot,
   )) {
-    const contents = yield* fileSystem
-      .readFileString(settingsPath)
-      .pipe(Effect.orElseSucceed(() => undefined));
-    if (contents === undefined) {
+    const contents = yield* fileSystem.readFileString(settingsPath).pipe(Effect.result);
+    if (contents._tag === "Failure") {
+      if (contents.failure.reason._tag !== "NotFound") {
+        diagnostics.push(`Could not read Claude settings file '${settingsPath}'.`);
+      }
       continue;
     }
 
-    const parsed = yield* decodeSkillSettings(contents).pipe(
-      Effect.tapError((cause) =>
-        Effect.logDebug("claude settings file is unreadable; ignoring skill settings", {
-          path: settingsPath,
-          cause,
-        }),
-      ),
-      Effect.orElseSucceed(() => undefined),
-    );
-    for (const [name, value] of Object.entries(parsed?.skillOverrides ?? {})) {
+    const parsed = yield* decodeSkillSettings(contents.success).pipe(Effect.result);
+    if (parsed._tag === "Failure") {
+      diagnostics.push(`Could not parse Claude settings file '${settingsPath}'.`);
+      yield* Effect.logDebug("claude settings file is unreadable; ignoring skill settings", {
+        path: settingsPath,
+        cause: parsed.failure,
+      });
+      continue;
+    }
+    for (const [name, value] of Object.entries(parsed.success.skillOverrides ?? {})) {
       overridesByName.set(name, parseSkillOverride(value));
     }
-    for (const [key, enabled] of Object.entries(parsed?.enabledPlugins ?? {})) {
+    for (const [key, enabled] of Object.entries(parsed.success.enabledPlugins ?? {})) {
       if (typeof enabled === "boolean") {
         enabledPlugins.set(key, enabled);
         if (managedPaths.has(settingsPath) && key.includes("@")) {
@@ -329,7 +333,7 @@ const readSkillSettings = Effect.fn("readSkillSettings")(function* (
       }
     }
     // Claude ignores this switch in shared project settings, and honors only false.
-    if (parsed?.syncClaudeAiPlugins === false && settingsPath !== projectSettingsPath) {
+    if (parsed.success.syncClaudeAiPlugins === false && settingsPath !== projectSettingsPath) {
       syncedPluginsHidden = true;
     }
   }
@@ -339,12 +343,14 @@ const readSkillSettings = Effect.fn("readSkillSettings")(function* (
     enabledPlugins,
     managedPluginNames,
     syncedPluginsHidden,
+    diagnostics,
   };
 });
 
 const InstalledPlugins = Schema.fromJsonString(
   Schema.Struct({ plugins: Schema.Record(Schema.String, Schema.Array(Schema.Unknown)) }),
 );
+const decodeInstalledPlugins = Schema.decodeUnknownEffect(InstalledPlugins);
 const decodeInstalledPlugin = Schema.decodeUnknownOption(
   Schema.Struct({
     scope: Schema.Literals(["user", "project", "local", "managed"]),
@@ -600,12 +606,22 @@ const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function*
   const pluginsPath = pluginDirectory
     ? path.resolve(cwd ?? ".", expandHomePath(pluginDirectory, home))
     : path.join(configDirPath, "plugins");
-  const installed = yield* fileSystem
-    .readFileString(path.join(pluginsPath, "installed_plugins.json"))
-    .pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(InstalledPlugins)),
-      Effect.orElseSucceed(() => undefined),
-    );
+  const registryPath = path.join(pluginsPath, "installed_plugins.json");
+  const registryContents = yield* fileSystem.readFileString(registryPath).pipe(Effect.result);
+  const diagnostics: string[] = [];
+  let installed: typeof InstalledPlugins.Type | undefined;
+  if (registryContents._tag === "Failure") {
+    if (registryContents.failure.reason._tag !== "NotFound") {
+      diagnostics.push(`Could not read Claude plugin registry '${registryPath}'.`);
+    }
+  } else {
+    const decoded = yield* decodeInstalledPlugins(registryContents.success).pipe(Effect.result);
+    if (decoded._tag === "Failure") {
+      diagnostics.push(`Could not parse Claude plugin registry '${registryPath}'.`);
+    } else {
+      installed = decoded.success;
+    }
+  }
   const roots: Array<ClaudeSkillRoot> = [];
   // An enabled inline plugin replaces installed and synced plugins of the same name.
   const claimedPluginNames = new Set(inlinePluginNames);
@@ -694,7 +710,7 @@ const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function*
         : undefined;
     roots.push(...(yield* pluginSkillRoots(installPath, scope, prefix, manifest, entrySkills)));
   }
-  if (syncedBucket === undefined) return roots;
+  if (syncedBucket === undefined) return { roots, diagnostics };
 
   const syncedPath = path.join(configDirPath, "plugins", "synced");
   const bucketPath = path.join(syncedPath, syncedBucket);
@@ -706,7 +722,7 @@ const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function*
   const hasBucketMarker = yield* fileSystem
     .exists(path.join(syncedPath, `.bucket-${syncedBucket}`))
     .pipe(Effect.orElseSucceed(() => false));
-  if (!hasBucketMarker) return roots;
+  if (!hasBucketMarker) return { roots, diagnostics };
   const synced = yield* fileSystem.readFileString(path.join(bucketPath, "manifest.json")).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(SyncedPlugins)),
     Effect.orElseSucceed(() => undefined),
@@ -730,7 +746,7 @@ const discoverPluginSkillRoots = Effect.fn("discoverPluginSkillRoots")(function*
     claimedPluginNames.add(key);
     roots.push(...(yield* pluginSkillRoots(pluginPath, "user", prefix, manifest)));
   }
-  return roots;
+  return { roots, diagnostics };
 });
 
 const resolveClaudeConfigDirPath = Effect.fn("resolveClaudeConfigDirPath")(function* (
@@ -881,8 +897,13 @@ const claudeSkillDiscoveryRoots = Effect.fn("claudeSkillDiscoveryRoots")(functio
   const path = yield* Path.Path;
   const env = environment ?? process.env;
   const configDirPath = yield* resolveClaudeConfigDirPath(config, env, cwd);
-  const { skillOverrides, enabledPlugins, managedPluginNames, syncedPluginsHidden } =
-    yield* readSkillSettings(configDirPath, cwd, env);
+  const {
+    skillOverrides,
+    enabledPlugins,
+    managedPluginNames,
+    syncedPluginsHidden,
+    diagnostics: settingsDiagnostics,
+  } = yield* readSkillSettings(configDirPath, cwd, env);
   const managedDirectory = claudeManagedDirectory(path, yield* HostProcess.Platform, env);
   // Most installs have no synced folder; skip reading `.claude.json` for them.
   const hasSyncedPlugins =
@@ -904,7 +925,7 @@ const claudeSkillDiscoveryRoots = Effect.fn("claudeSkillDiscoveryRoots")(functio
     enabledPlugins,
     managedPluginNames,
   );
-  const pluginRoots = yield* discoverPluginSkillRoots(
+  const pluginSkills = yield* discoverPluginSkillRoots(
     configDirPath,
     cwd,
     enabledPlugins,
@@ -940,9 +961,13 @@ const claudeSkillDiscoveryRoots = Effect.fn("claudeSkillDiscoveryRoots")(functio
         scope: "project" as const,
       })),
     ...inlinePlugins.roots,
-    ...pluginRoots,
+    ...pluginSkills.roots,
   ];
-  return { roots, skillOverrides };
+  return {
+    roots,
+    skillOverrides,
+    diagnostics: [...settingsDiagnostics, ...pluginSkills.diagnostics],
+  };
 });
 
 const scanClaudeSkills = Effect.fn("scanClaudeSkills")(function* (
@@ -962,7 +987,7 @@ const scanClaudeSkills = Effect.fn("scanClaudeSkills")(function* (
   const discovery = yield* claudeSkillDiscoveryRoots(config, cwd, environment);
   const { roots, skillOverrides } = discovery;
   const skills: ScannedClaudeSkill[] = [];
-  const diagnostics: string[] = [];
+  const diagnostics: string[] = [...discovery.diagnostics];
   for (const root of roots) {
     const rootSkillPath = path.join(root.directory, "SKILL.md");
     const rootSkillInfo =

@@ -37,6 +37,7 @@ import {
 } from "~/pierre-tree-theme";
 
 import { joinHostPath } from "./filePath";
+import { isMarkdownPreviewFile } from "./filePreviewMode";
 import { createFileTreeDragMentionController } from "./fileTreeDragMention";
 import {
   areAllDirectoriesExpanded,
@@ -62,6 +63,7 @@ interface FileBrowserPanelProps {
   selectedPath: string | null;
   selectedPathRevealId: number;
   onOpenFile: (relativePath: string) => void;
+  onOpenFilePreview?: (relativePath: string) => void;
   /** Host-folder entries use absolute paths. Avoid full traversal: disable expand-all and search only
    * loaded folders. */
   hostFolder?: boolean;
@@ -178,6 +180,7 @@ export default function FileBrowserPanel({
   selectedPath,
   selectedPathRevealId,
   onOpenFile,
+  onOpenFilePreview,
   onRefreshSelectedFile,
   workspaceMutationId,
   hostFolder = false,
@@ -251,11 +254,16 @@ export default function FileBrowserPanel({
         isDirectory: item.kind === "directory",
       };
       const fileMenuItems = fileContextMenu.buildItems(fileTarget);
+      const canOpenPreview =
+        onOpenFilePreview !== undefined &&
+        entryKindsRef.current.get(relativePath) === "file" &&
+        isMarkdownPreviewFile(relativePath);
       // The app menu owns focus; the tree's outside-click handler would dismiss it before click.
       context.close({ restoreFocus: !pointerIsFresh });
       void settlePromise(async () => {
         const clicked = await api.contextMenu.show(
           [
+            ...(canOpenPreview ? [{ id: "open-preview", label: gt("Open preview") }] : []),
             ...fileMenuItems,
             ...(downloadFile && item.kind !== "directory"
               ? [{ id: "download", label: gt("Download", { $context: "verb, saves a file" }) }]
@@ -302,6 +310,10 @@ export default function FileBrowserPanel({
           }
           refresh();
           if (query.trim()) pathSearch.refresh();
+          return;
+        }
+        if (clicked === "open-preview") {
+          onOpenFilePreview?.(panelPath(relativePath));
           return;
         }
         if (clicked === "download") {
