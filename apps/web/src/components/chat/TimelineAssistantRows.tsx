@@ -41,7 +41,9 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     messageId: row.message.id,
   });
   const messageText =
-    text || (row.message.streaming || row.suppressEmptyResponse ? "" : gt("(empty response)"));
+    !row.message.streaming && !row.suppressEmptyResponse && text.trim().length === 0
+      ? gt("(empty response)")
+      : text;
 
   return (
     <>
