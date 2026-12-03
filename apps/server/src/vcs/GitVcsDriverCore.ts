@@ -1894,7 +1894,13 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   ) {
     for (const directory of yield* fileSystem.readDirectory(privateObjects)) {
       if (directory !== "pack" && !/^[0-9a-f]{2}$/.test(directory)) continue;
-      const names = (yield* fileSystem.readDirectory(path.join(privateObjects, directory)))
+      // 目录在列目录与读取之间可能已被并发的捕获清理掉；当作空目录跳过。
+      const names = (yield* fileSystem.readDirectory(path.join(privateObjects, directory)).pipe(
+        Effect.catchIf(
+          (cause) => cause.reason._tag === "NotFound",
+          () => Effect.succeed([] as ReadonlyArray<string>),
+        ),
+      ))
         .filter((name) => !name.startsWith("tmp_"))
         .toSorted((a, b) => Number(a.endsWith(".idx")) - Number(b.endsWith(".idx")));
       if (names.length === 0) continue;

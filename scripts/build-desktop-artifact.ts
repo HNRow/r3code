@@ -3915,8 +3915,14 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   const stageProdResourcesDir = path.join(stageAppDir, "apps/desktop/prod-resources");
   yield* fs.copy(stageResourcesDir, stageProdResourcesDir);
 
+  // A local Developer ID build can skip passkeys, which need a Mac provisioning profile
+  // whose App ID and associated domains only the App Store Connect account can issue.
+  const passkeySigningDisabled =
+    (yield* Config.String("T3CODE_MAC_PASSKEY_SIGNING").pipe(
+      Config.orElse(() => Config.succeed("")),
+    )) === "0";
   const configuredMacPasskeySigning =
-    options.platform === "mac" && options.signed
+    options.platform === "mac" && options.signed && !passkeySigningDisabled
       ? yield* Effect.try({
           try: () => resolveMacPasskeySigningConfiguration(loadRepoEnv({ repoRoot })),
           catch: MacPasskeySigningConfigurationResolutionError.fromCause,
