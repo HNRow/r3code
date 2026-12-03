@@ -8,6 +8,7 @@ export const es: Messages = {
     socialImageAlt:
       "R3 Code: el panel de control de código abierto para agentes de programación, con Claude Code, Codex, OpenCode, Grok Build y Antigravity.",
     homeLabel: "Inicio de R3 Code",
+    docs: "Docs",
     download: "Descargar",
     starsLabel: "Dale una estrella a R3 Code en GitHub, {stars} estrellas",
     githubStars: "{stars} estrellas en GitHub",

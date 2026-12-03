@@ -1,4 +1,5 @@
 import { vi } from "vite-plus/test";
+import { initializeI18nConfig as initializeGtConfig } from "gt-i18n/internal";
 
 // 单元测试里没有启动 GT 的翻译管线；这里用等价的轻量实现，返回英文原文。
 // 支持 t`...` / msg("...") 两种写法。
@@ -102,14 +103,45 @@ function identity(message: unknown, ...values: ReadonlyArray<unknown>): string {
       )
       .replace(/''/g, "'");
   }
-  if (!Array.isArray(message)) return message as string;
+  if (!Array.isArray(message)) {
+    const options = message as Record<string, unknown>;
+    void options;
+    return ((text: TemplateStringsArray | string, ...inner: ReadonlyArray<unknown>) =>
+      identity(text, ...inner)) as unknown as string;
+  }
   const parts = message as ReadonlyArray<string>;
-  return parts.reduce((text, part, index) => text + part + String(values[index] ?? ""), "");
+  const render = (value: unknown) =>
+    value !== null && typeof value === "object" && !Array.isArray(value)
+      ? String(Object.values(value as Record<string, unknown>)[0] ?? "")
+      : String(value ?? "");
+  return parts.reduce((text, part, index) => text + part + render(values[index]), "");
 }
+
+const firstValue = (variables: unknown) =>
+  variables !== null && typeof variables === "object"
+    ? String(Object.values(variables as Record<string, unknown>)[0] ?? "")
+    : String(variables);
+const plural = (variables: unknown, cases: Record<string, unknown>) => {
+  const count = firstValue(variables);
+  return identity(cases[`=${count}`] ?? (Number(count) === 1 ? cases.one : cases.other) ?? "");
+};
+const select = (variables: unknown, cases: Record<string, unknown>) =>
+  identity(cases[firstValue(variables)] ?? cases.other ?? "");
+const part = identity;
+const isMsg = (value: unknown): value is string => typeof value === "string";
 
 vi.mock("gt-react", () => ({
   GTProvider: (props: { readonly children?: unknown }) => props.children,
+  initializeGT: (params?: Parameters<typeof initializeGtConfig>[0]) =>
+    initializeGtConfig(params ?? { defaultLocale: "en" }),
   initializeGTSPA: async () => {},
+  getCurrentMessages: () => identity,
+  mFallback: identity,
+  plural,
+  select,
+  part,
+  isMsg,
+  Select: (props: { readonly children?: unknown }) => props.children,
   getTranslationsSnapshot: () => ({}),
   msg: identity,
   decodeMsg: identity,
@@ -144,4 +176,27 @@ vi.mock("gt-react", () => ({
   },
   gtFallback: (message: string, options?: Record<string, unknown>) => identity(message, options),
   getReactI18nCache: () => ({ lookupTranslation: () => undefined }),
+}));
+
+vi.mock("@generaltranslation/react-core/pure", () => ({
+  initializeI18nConfig: (params?: Parameters<typeof initializeGtConfig>[0]) =>
+    initializeGtConfig(params ?? { defaultLocale: "en" }),
+  setI18nStore: () => undefined,
+  setReactI18nCache: () => undefined,
+  t: identity,
+  msg: identity,
+  decodeMsg: (message: unknown) => message,
+}));
+
+vi.mock("gt-i18n", () => ({
+  t: identity,
+  msg: identity,
+  m: identity,
+  mFallback: identity,
+  part,
+  plural,
+  select,
+  isMsg,
+  decodeMsg: (message: unknown) => message,
+  decodeOptions: () => undefined,
 }));

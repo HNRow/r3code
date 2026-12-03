@@ -7,6 +7,7 @@ export const ptBR: Messages = {
     socialImageAlt:
       "R3 Code: o painel de controle open source para agentes de programação, com Claude Code, Codex, OpenCode, Grok Build e Antigravity.",
     homeLabel: "Página inicial do R3 Code",
+    docs: "Docs",
     download: "Baixar",
     starsLabel: "Dê uma estrela ao R3 Code no GitHub, {stars} estrelas",
     githubStars: "{stars} estrelas no GitHub",

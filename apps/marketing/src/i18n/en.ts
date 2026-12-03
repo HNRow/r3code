@@ -7,6 +7,7 @@ export const en = {
     socialImageAlt:
       "R3 Code: the open-source control plane for coding agents, with Claude Code, Codex, OpenCode, Grok Build and Antigravity.",
     homeLabel: "R3 Code home",
+    docs: "Docs",
     download: "Download",
     starsLabel: "Star R3 Code on GitHub, {stars} stars",
     githubStars: "{stars} GitHub stars",

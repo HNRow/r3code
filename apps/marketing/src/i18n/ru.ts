@@ -7,6 +7,7 @@ export const ru: Messages = {
     socialImageAlt:
       "R3 Code: открытый пульт управления ИИ-агентами для программирования. Claude Code, Codex, OpenCode, Grok Build и Antigravity.",
     homeLabel: "Главная страница R3 Code",
+    docs: "Документация",
     download: "Скачать",
     starsLabel: "Поставить звезду R3 Code на GitHub, звёзд: {stars}",
     githubStars: "{stars} звёзд на GitHub",

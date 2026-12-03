@@ -7,6 +7,7 @@ export const fr: Messages = {
     socialImageAlt:
       "R3 Code : le poste de pilotage open source pour agents de codage, avec Claude Code, Codex, OpenCode, Grok Build et Antigravity.",
     homeLabel: "Accueil R3 Code",
+    docs: "Docs",
     download: "Télécharger",
     starsLabel: "Mettre une étoile à R3 Code sur GitHub, {stars} étoiles",
     githubStars: "{stars} étoiles sur GitHub",
