@@ -17,7 +17,7 @@ import type {
 import { Link } from "@tanstack/react-router";
 import { RefreshCwIcon } from "lucide-react";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
 import { useProjects } from "../../state/entities";
 import { useEnvironmentProviders, useEnvironments } from "../../state/environments";
@@ -48,6 +48,7 @@ import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { useGT } from "~/i18n/gt";
 
 const SKILL_STATE_LABELS: Readonly<Record<SkillInventoryEntry["state"], string>> = {
   enabled: msg("Enabled"),

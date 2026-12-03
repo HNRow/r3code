@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { T3Wordmark } from "../T3Wordmark";
-import { useGT } from "gt-react";
+import { useGT } from "~/i18n/gt";
 
 export function StandalonePage({ children }: { readonly children: ReactNode }) {
   return (

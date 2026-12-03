@@ -1,7 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useMessages, type Msg } from "gt-react";
 import { useId, useRef, useState } from "react";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
@@ -31,7 +31,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { Spinner } from "../ui/spinner";
 import { parseEasDeviceHostDraft } from "./easDeviceHostsSettings.logic";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
-import { t } from "gt-react";
+import { useGT, t } from "~/i18n/gt";
 
 const EXPO_CREDENTIAL_MISSING =
   "No Expo credential on the server: save an access token for this host, set EXPO_TOKEN, or run `eas login`.";
@@ -46,10 +46,16 @@ function expoAccountErrorLabel(error: string): string {
 
 const FROM_THREAD_PROJECT = "thread-project";
 
-const SIGNED_IN_MESSAGES: Record<DeviceEasAccount["credentialSource"], string> = {
-  settings: msg("Signed in as {account} with the access token saved here."),
-  env: msg("Signed in as {account} with EXPO_TOKEN on the server."),
-  "eas-login": msg("Signed in as {account} with the server's eas login."),
+const SIGNED_IN_MESSAGES: Record<
+  DeviceEasAccount["credentialSource"],
+  (values: { account: string }) => string | Msg
+> = {
+  settings: ({ account }: { account: string }) =>
+    msg`Signed in as ${{ account }} with the access token saved here.`,
+  env: ({ account }: { account: string }) =>
+    msg`Signed in as ${{ account }} with EXPO_TOKEN on the server.`,
+  "eas-login": ({ account }: { account: string }) =>
+    msg`Signed in as ${{ account }} with the server's eas login.`,
 };
 
 const failureMessage = (cause: Cause.Cause<unknown>) => {
@@ -116,10 +122,10 @@ export function EasDeviceHostEditor(props: {
   const problem = valid
     ? null
     : !tokenValid
-      ? gt("Enter a valid secret reference.")
+      ? gt`Enter a valid secret reference.`
       : draft.maxSessionMinutes > 0 && draft.idleMinutes >= draft.maxSessionMinutes
-        ? gt("Idle minutes must be smaller than session minutes.")
-        : gt("Give the host a label and limits within the ranges shown.");
+        ? gt`Idle minutes must be smaller than session minutes.`
+        : gt`Give the host a label and limits within the ranges shown.`;
   const apps = account.status === "signed-in" ? account.account.apps : [];
 
   // A check answers for the credential it was asked about: a later check or a
@@ -193,7 +199,7 @@ export function EasDeviceHostEditor(props: {
           }}
         >
           <DialogHeader>
-            <DialogTitle>{props.isNew ? gt("Add Expo host") : gt("Edit Expo host")}</DialogTitle>
+            <DialogTitle>{props.isNew ? gt`Add Expo host` : gt`Edit Expo host`}</DialogTitle>
             <DialogDescription>
               <T>
                 The environment's server signs in to Expo and starts the sessions. Without a token
@@ -225,7 +231,7 @@ export function EasDeviceHostEditor(props: {
                 <SecretSourceInput
                   key={tokenInputKey}
                   id={tokenId}
-                  aria-label={gt("Expo access token")}
+                  aria-label={gt`Expo access token`}
                   className="min-w-0 flex-1"
                   configured={token.kind === "saved" && typeof props.host.accessToken === "string"}
                   value={
@@ -246,7 +252,7 @@ export function EasDeviceHostEditor(props: {
                     resetAccount();
                   }}
                   disabled={props.busy}
-                  placeholder={gt("Optional")}
+                  placeholder={gt`Optional`}
                   onChange={(event) => {
                     const value = event.target.value;
                     // Emptying the field is not clearing the saved token; the
@@ -266,7 +272,7 @@ export function EasDeviceHostEditor(props: {
                     type="button"
                     size="icon-sm"
                     variant="ghost-destructive"
-                    aria-label={gt("Clear access token")}
+                    aria-label={gt`Clear access token`}
                     onClick={() => {
                       setToken({ kind: "cleared" });
                       setTokenValid(true);
@@ -282,14 +288,16 @@ export function EasDeviceHostEditor(props: {
             <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5">
               <p role="status" className="min-w-0 text-xs text-muted-foreground">
                 {account.status === "signed-in"
-                  ? m(SIGNED_IN_MESSAGES[account.account.credentialSource], {
-                      account: account.account.signedInAs,
-                    })
+                  ? m(
+                      SIGNED_IN_MESSAGES[account.account.credentialSource]({
+                        account: account.account.signedInAs,
+                      }),
+                    )
                   : account.status === "failed"
                     ? expoAccountErrorLabel(account.error)
                     : account.status === "checking"
-                      ? gt("Checking the Expo account…")
-                      : gt("Check the Expo account before choosing a project.")}
+                      ? gt`Checking the Expo account…`
+                      : gt`Check the Expo account before choosing a project.`}
               </p>
               <Button
                 type="button"
@@ -316,11 +324,11 @@ export function EasDeviceHostEditor(props: {
                   });
                 }}
               >
-                <SelectTrigger size="sm" aria-label={gt("Expo project")}>
+                <SelectTrigger size="sm" aria-label={gt`Expo project`}>
                   <SelectValue>
                     {(value: string) =>
                       value === FROM_THREAD_PROJECT
-                        ? gt("From the thread's project")
+                        ? gt`From the thread's project`
                         : (apps.find((app) => app.id === value)?.fullName ?? value)
                     }
                   </SelectValue>
@@ -347,9 +355,9 @@ export function EasDeviceHostEditor(props: {
               </p>
             </div>
             <div className="grid grid-cols-3 gap-3 text-sm">
-              {limit("maxConcurrentSessions", gt("Sessions at once"), 20)}
-              {limit("maxSessionMinutes", gt("Session minutes"), 115)}
-              {limit("idleMinutes", gt("Idle minutes"), 60)}
+              {limit("maxConcurrentSessions", gt`Sessions at once`, 20)}
+              {limit("maxSessionMinutes", gt`Session minutes`, 115)}
+              {limit("idleMinutes", gt`Idle minutes`, 60)}
             </div>
             <p className="text-xs text-muted-foreground">
               <T>

@@ -7,8 +7,10 @@ import es from "./translations/es.json";
 import fr from "./translations/fr.json";
 import ja from "./translations/ja.json";
 import ko from "./translations/ko.json";
+import pl from "./translations/pl.json";
 import ptBR from "./translations/pt-BR.json";
 import ru from "./translations/ru.json";
+import sv from "./translations/sv.json";
 import zh from "./translations/zh.json";
 
 type LocaleTranslations = Awaited<
@@ -24,7 +26,9 @@ const TRANSLATIONS: Readonly<Record<string, LocaleTranslations>> = {
   de,
   ja,
   ko,
+  pl,
   ru,
+  sv,
 };
 
 // 模块加载时就初始化 GT：许多路由/主题配置在模块作用域调用 t()，必须早于它们求值。

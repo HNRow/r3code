@@ -17,7 +17,7 @@ import type {
 } from "@t3tools/contracts";
 import { RefreshCwIcon } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
-import { useGT, useMessages } from "gt-react";
+import { useMessages } from "gt-react";
 
 import { useProjects } from "../../state/entities";
 import { useEnvironmentProviders, useEnvironments } from "../../state/environments";
@@ -37,6 +37,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import { useGT } from "~/i18n/gt";
 
 const PLUGIN_STATE_LABELS = (gt: (text: string) => string) => ({
   enabled: gt("Enabled"),

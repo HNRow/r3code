@@ -1,15 +1,14 @@
 import { resolveLocaleSelection } from "@t3tools/client-runtime/locales";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
-import { GTProvider, initializeGT, useLocale } from "gt-react-native";
-import { useEffect, type ReactNode } from "react";
-import { Platform, TurboModuleRegistry, View, type TurboModule } from "react-native";
+import { getNativeLocales, GTProvider, initializeGT, useLocale } from "gt-react-native";
+import { useState, type ReactNode } from "react";
+import { View } from "react-native";
 
 import { mobilePreferencesAtom } from "../state/preferences";
 import { FormattingLocaleContext } from "./formattingLocale";
 import { setGlobalLocale } from "./gtInit";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales";
-import { setActiveLocale } from "./messages";
 
 // 随仓库提交的 catalog，离线安装不会去拉 GT 的 CDN。英文是源语言。
 // Metro 会在启动时执行每个静态 import，所以按需 require，一次只用一种语言。
@@ -34,21 +33,6 @@ initializeGT({
   cacheExpiryTime: null,
 });
 
-// 从 gt-react-native 自己的原生模块读设备语言。GT 的 getLocale() 记住的是上次
-// 传给 GTProvider 的语言，表达不了“跟随系统”。
-function readSystemLocales(): ReadonlyArray<string> {
-  try {
-    const locales =
-      TurboModuleRegistry.get<{ getNativeLocales(): string[] } & TurboModule>(
-        "GtReactNative",
-      )?.getNativeLocales() ?? [];
-    // iOS 第一项是 NSLocale.currentLocale，语言是包内本地化（只有英文），不是用户的偏好。
-    return Platform.OS === "ios" ? locales.slice(1) : locales;
-  } catch {
-    return [];
-  }
-}
-
 export function useLanguagePreference(): string {
   const preferences = useAtomValue(mobilePreferencesAtom);
   return AsyncResult.isSuccess(preferences)
@@ -65,23 +49,37 @@ export function I18nProvider(props: { readonly children: ReactNode }) {
   }
   const { catalogLocale, formattingLocale } = resolveLocaleSelection(
     preferences.value.language ?? DEFAULT_LOCALE,
-    readSystemLocales(),
+    // 设备语言，不用 GT 的 getLocale()：它回答的是屏幕上正在显示的语言。
+    getNativeLocales(),
     SUPPORTED_LOCALES,
     DEFAULT_LOCALE,
   );
-  // 本地 catalog，不用 useDeferredValue，否则刚选的语言要等下一次选择才显示。
+  // 本地 catalog 不会先挂起，直接切换；组件外的 t() 也靠这个全局 store 读语言。
   setGlobalLocale(catalogLocale);
   return (
     <GTProvider locale={catalogLocale} fallback={<View className="flex-1 bg-screen" />}>
-      <ActiveLocale />
-      <FormattingLocaleContext value={formattingLocale}>{props.children}</FormattingLocaleContext>
+      <DisplayedLocale catalogLocale={catalogLocale} formattingLocale={formattingLocale}>
+        {props.children}
+      </DisplayedLocale>
     </GTProvider>
   );
 }
 
-function ActiveLocale() {
-  const locale = useLocale();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- 组件外的 m() 读的是 catalog 已经装好的语言
-  useEffect(() => setActiveLocale(locale), [locale]);
-  return null;
+/**
+ * GT 在另一种语言的 catalog 加载中或失败时继续显示当前语言。
+ * 日期跟随屏幕上的语言，而不是请求的语言。
+ */
+function DisplayedLocale(props: {
+  readonly catalogLocale: string;
+  readonly formattingLocale: string;
+  readonly children: ReactNode;
+}) {
+  const displayedLocale = useLocale();
+  const [formattingLocale, setFormattingLocale] = useState(props.formattingLocale);
+  if (displayedLocale === props.catalogLocale && formattingLocale !== props.formattingLocale) {
+    setFormattingLocale(props.formattingLocale);
+  }
+  return (
+    <FormattingLocaleContext value={formattingLocale}>{props.children}</FormattingLocaleContext>
+  );
 }

@@ -28,8 +28,8 @@ import { SliderRow } from "../../components/ui/SliderRow";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { MOBILE_THEME_IDS } from "../../lib/mobileTheme";
-import { useGT, T } from "gt-react-native";
-import { t } from "../../i18n/gt";
+import { T } from "gt-react-native";
+import { t, useGT } from "../../i18n/gt";
 
 const CHOICES = [
   {

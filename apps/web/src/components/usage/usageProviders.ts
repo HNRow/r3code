@@ -3,7 +3,7 @@ import type { UsageProviderKind } from "@t3tools/contracts";
 import { PROVIDER_DISPLAY_NAMES, ProviderDriverKind } from "@t3tools/contracts";
 
 import type { UsageMetric } from "./usageShortcuts";
-import { t } from "gt-react";
+import { t } from "~/i18n/gt";
 
 type UsageProviderPresentation = {
   readonly label: string;

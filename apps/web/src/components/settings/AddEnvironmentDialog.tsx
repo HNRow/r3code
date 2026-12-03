@@ -4,7 +4,7 @@ import { pipe } from "effect/Function";
 import { ChevronsLeftRightEllipsisIcon, PlusIcon, TerminalIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useMessages, Var } from "gt-react";
 import {
   type DesktopDiscoveredSshHost,
   type DesktopSshEnvironmentTarget,
@@ -68,6 +68,7 @@ import {
   formatDesktopSshConnectionError,
 } from "./ConnectionsSettings.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useGT } from "~/i18n/gt";
 
 const SSH_PROTOCOL_NAME = "SSH";
 const EMPTY_DISCOVERED_SSH_HOSTS: ReadonlyArray<DesktopDiscoveredSshHost> = [];
@@ -193,16 +194,17 @@ export function AddEnvironmentDialog({
       return;
     }
 
+    if (session !== savedBackendSessionRef.current) {
+      setIsAddingSavedBackend(false);
+      return;
+    }
     handleOpenChange(false);
     toastManager.add({
       type: "success",
-      title: routeTarget ? gt("Route added") : gt("Environment connected"),
+      title: routeTarget ? gt`Route added` : gt`Environment connected`,
       description: routeTarget
-        ? gt("{environment} can now be reached over SSH {host}.", {
-            environment: routeTarget.label,
-            host: target.alias,
-          })
-        : gt("{host} is ready over an SSH-managed tunnel.", { host: target.alias }),
+        ? gt`${{ environment: routeTarget.label }} can now be reached over SSH ${{ host: target.alias }}.`
+        : gt`${{ host: target.alias }} is ready over an SSH-managed tunnel.`,
     });
     setIsAddingSavedBackend(false);
   };
@@ -227,6 +229,7 @@ export function AddEnvironmentDialog({
 
     setIsAddingSavedBackend(true);
     onErrorChange(null);
+    const session = savedBackendSessionRef.current;
     let remotePairingInput: ReturnType<typeof parseRemotePairingFields>;
     try {
       remotePairingInput = parseRemotePairingFields({
@@ -237,12 +240,12 @@ export function AddEnvironmentDialog({
       const message =
         error instanceof Error
           ? (thrownErrorMessage(error, m) ?? error.message)
-          : gt("Failed to add backend.");
+          : gt`Failed to add backend.`;
       onErrorChange(message);
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not add backend"),
+          title: gt`Could not add backend`,
           description: message,
         }),
       );
@@ -261,12 +264,12 @@ export function AddEnvironmentDialog({
         const message =
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt("Failed to add backend.");
+            : gt`Failed to add backend.`;
         onErrorChange(message);
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: gt("Could not add backend"),
+            title: gt`Could not add backend`,
             description: message,
           }),
         );
@@ -275,20 +278,22 @@ export function AddEnvironmentDialog({
       return;
     }
 
+    if (session !== savedBackendSessionRef.current) {
+      setIsAddingSavedBackend(false);
+      return;
+    }
     handleOpenChange(false);
     toastManager.add(
       routeTarget
         ? {
             type: "success",
-            title: gt("Route added"),
-            description: gt("{environment} now has another way to connect.", {
-              environment: routeTarget.label,
-            }),
+            title: gt`Route added`,
+            description: gt`${{ environment: routeTarget.label }} now has another way to connect.`,
           }
         : {
             type: "success",
-            title: gt("Backend added"),
-            description: gt("The environment is saved and will reconnect on app startup."),
+            title: gt`Backend added`,
+            description: gt`The environment is saved and will reconnect on app startup.`,
           },
     );
     setIsAddingSavedBackend(false);
@@ -442,7 +447,7 @@ export function AddEnvironmentDialog({
           <Input
             value={savedBackendPairingCode}
             onChange={(event) => setSavedBackendPairingCode(event.target.value)}
-            placeholder={gt("PAIRCODE")}
+            placeholder={gt`PAIRCODE`}
             disabled={isAddingSavedBackend}
             spellCheck={false}
           />
@@ -479,7 +484,7 @@ export function AddEnvironmentDialog({
         onErrorChange(
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt("Could not add the route."),
+            : gt`Could not add the route.`,
         );
       }
       return;
@@ -487,11 +492,8 @@ export function AddEnvironmentDialog({
     handleOpenChange(false);
     toastManager.add({
       type: "success",
-      title: gt("Route added"),
-      description: gt(
-        "{environment} falls back to T3 Connect when its other routes are unreachable.",
-        { environment: routeTarget.label },
-      ),
+      title: gt`Route added`,
+      description: gt`${{ environment: routeTarget.label }} falls back to T3 Connect when its other routes are unreachable.`,
     });
   };
   const renderRemoteModeBody = () => (
@@ -520,11 +522,7 @@ export function AddEnvironmentDialog({
         onClick={() => void handleAddSavedBackend()}
       >
         <PlusIcon className="size-3.5" />
-        {isAddingSavedBackend
-          ? gt("Adding…")
-          : routeTarget
-            ? gt("Add route")
-            : gt("Add environment")}
+        {isAddingSavedBackend ? gt`Adding…` : routeTarget ? gt`Add route` : gt`Add environment`}
       </Button>
     </div>
   );
@@ -562,7 +560,7 @@ export function AddEnvironmentDialog({
             <AutocompleteInput
               id="saved-backend-ssh-host"
               onKeyDown={handleSavedBackendSshHostKeyDown}
-              placeholder={gt("Search hosts or type devbox")}
+              placeholder={gt`Search hosts or type devbox`}
               disabled={isAddingSavedBackend}
               spellCheck={false}
             />
@@ -655,11 +653,7 @@ export function AddEnvironmentDialog({
           onClick={() => void handleAddSavedBackend()}
         >
           <PlusIcon className="size-3.5" />
-          {isAddingSavedBackend
-            ? gt("Adding…")
-            : routeTarget
-              ? gt("Add route")
-              : gt("Add environment")}
+          {isAddingSavedBackend ? gt`Adding…` : routeTarget ? gt`Add route` : gt`Add environment`}
         </Button>
       </div>
     </div>
@@ -671,7 +665,7 @@ export function AddEnvironmentDialog({
         render={
           <DialogTrigger
             render={
-              <Button size="xs" variant="ghost-muted" aria-label={gt("Add environment")}>
+              <Button size="xs" variant="ghost-muted" aria-label={gt`Add environment`}>
                 <PlusIcon className="size-3" />
                 <span>
                   <T>Add environment</T>
@@ -690,22 +684,17 @@ export function AddEnvironmentDialog({
         <DialogHeader>
           <DialogTitle>
             {routeTarget
-              ? gt("Add a route to {environment}", { environment: routeTarget.label })
+              ? gt`Add a route to ${{ environment: routeTarget.label }}`
               : prefill
-                ? gt("Connect to {environment}", { environment: prefill.label })
-                : gt("Add Environment")}
+                ? gt`Connect to ${{ environment: prefill.label }}`
+                : gt`Add Environment`}
           </DialogTitle>
           <DialogDescription>
             {routeTarget
-              ? gt(
-                  "Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.",
-                )
+              ? gt`Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.`
               : prefill
-                ? gt(
-                    "Create a pairing code on {environment}, in its Settings → Sharing & access or with `t3 auth pairing create`, and enter it here.",
-                    { environment: prefill.label },
-                  )
-                : gt("Pair another environment to this client.")}
+                ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with \`t3 auth pairing create\`, and enter it here.`
+                : gt`Pair another environment to this client.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -713,15 +702,15 @@ export function AddEnvironmentDialog({
             <div className="grid gap-3 sm:grid-cols-2">
               {renderConnectionModeCard({
                 mode: "remote",
-                title: gt("Remote link"),
-                description: gt("Enter a backend host and pairing code."),
+                title: gt`Remote link`,
+                description: gt`Enter a backend host and pairing code.`,
                 icon: <ChevronsLeftRightEllipsisIcon aria-hidden className="size-4" />,
               })}
               {desktopBridge
                 ? renderConnectionModeCard({
                     mode: "ssh",
                     title: SSH_PROTOCOL_NAME,
-                    description: gt("Use local SSH config, agent, and tunnels for the backend."),
+                    description: gt`Use local SSH config, agent, and tunnels for the backend.`,
                     icon: <TerminalIcon aria-hidden className="size-4" />,
                   })
                 : null}

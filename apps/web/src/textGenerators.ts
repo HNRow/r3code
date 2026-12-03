@@ -28,7 +28,7 @@ import { m, type MessageResolver } from "./i18n/messages";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { formatEnvironmentQueryError } from "./state/query";
 import { serverEnvironment } from "./state/server";
-import { t } from "gt-react";
+import { t } from "~/i18n/gt";
 
 export interface TextGeneratorPreset {
   readonly id: "openai" | "openrouter" | "anthropic" | "custom";

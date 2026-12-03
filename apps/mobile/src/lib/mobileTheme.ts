@@ -30,13 +30,13 @@ export const MOBILE_THEME_OPTIONS: ReadonlyArray<{
   {
     id: DEFAULT_MOBILE_THEME_ID,
     get label() {
-      return t("R3 Code");
+      return t`R3 Code`;
     },
   },
   {
     id: "material-you",
     get label() {
-      return t("Material You");
+      return t`Material You`;
     },
   },
   ...BUILT_IN_THEMES.map((theme) => ({ id: theme.id as MobileThemeId, label: theme.label })),

@@ -5,7 +5,7 @@ import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/stat
 import type { SkillInventory, SkillInventoryEntry } from "@t3tools/contracts";
 import { useContext, useEffect, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
-import { useGT, useMessages } from "gt-react-native";
+import { useMessages } from "gt-react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -20,7 +20,7 @@ import { formatEnvironmentQueryError } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
-import { t } from "../../i18n/gt";
+import { t, useGT } from "../../i18n/gt";
 
 const SKILL_STATE_LABELS: Readonly<Record<SkillInventoryEntry["state"], string>> = {
   get enabled() {

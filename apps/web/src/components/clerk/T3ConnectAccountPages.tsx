@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { MobileClientsUserProfilePage } from "./MobileClientsUserProfilePage";
 import { T3ChatUserProfilePage } from "./T3ChatUserProfilePage";
 import { T3ConnectUserProfilePage } from "./T3ConnectUserProfilePage";
-import { t } from "gt-react";
+import { t } from "~/i18n/gt";
 
 export const T3_CONNECT_ACCOUNT_PAGES = [
   {

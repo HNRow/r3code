@@ -1,4 +1,3 @@
-import { useGT } from "gt-react";
 import { MoonIcon, SunIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import {
@@ -12,8 +11,9 @@ import {
   type ThemeAppearance,
   type ThemeDefinition,
 } from "../../themePalette";
-import { t } from "gt-react";
+
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useGT, t } from "~/i18n/gt";
 
 const THEME_PREVIEW_ROLES = [
   "sidebar",
@@ -176,8 +176,8 @@ export function ThemePreviewCircles({
               <button
                 aria-label={
                   mode === "light"
-                    ? gt("Use {label} light mode", { label })
-                    : gt("Use {label} dark mode", { label })
+                    ? gt`Use ${{ label }} light mode`
+                    : gt`Use ${{ label }} dark mode`
                 }
                 aria-pressed={isPicked}
                 className={cn(
@@ -212,7 +212,7 @@ export function ThemePreviewCircles({
                 ) : null}
               </button>
             }
-            label={mode === "light" ? gt("Use for light mode only") : gt("Use for dark mode only")}
+            label={mode === "light" ? gt`Use for light mode only` : gt`Use for dark mode only`}
           />
         );
       })}

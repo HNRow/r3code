@@ -103,21 +103,61 @@ function identity(message: unknown, ...values: ReadonlyArray<unknown>): string {
       )
       .replace(/''/g, "'");
   }
-  if (!Array.isArray(message)) return message as string;
+  if (!Array.isArray(message)) {
+    // msg({ ...options })`文本` 的选项调用形式
+    const options = message as Record<string, unknown>;
+    void options;
+    return ((text: TemplateStringsArray | string, ...inner: ReadonlyArray<unknown>) =>
+      identity(text, ...inner)) as unknown as string;
+  }
   const parts = message as ReadonlyArray<string>;
-  return parts.reduce((text, part, index) => text + part + String(values[index] ?? ""), "");
+  const render = (value: unknown) =>
+    value !== null && typeof value === "object" && !Array.isArray(value)
+      ? String(Object.values(value as Record<string, unknown>)[0] ?? "")
+      : String(value ?? "");
+  return parts.reduce((text, part, index) => text + part + render(values[index]), "");
 }
+
+const part = identity;
+const isMsg = (value: unknown): value is string => typeof value === "string";
+const pickCase = (variables: unknown, cases: Record<string, unknown>) => {
+  const count =
+    variables !== null && typeof variables === "object"
+      ? Object.values(variables as Record<string, unknown>)[0]
+      : variables;
+  const chosen =
+    cases[`=${String(count)}`] ??
+    (Number(count) === 1 ? cases.one : cases.other) ??
+    cases.other ??
+    "";
+  return identity(chosen);
+};
+const plural = (variables: unknown, cases: Record<string, unknown>) => pickCase(variables, cases);
+const firstValue = (variables: unknown) =>
+  variables !== null && typeof variables === "object"
+    ? String(Object.values(variables as Record<string, unknown>)[0] ?? "")
+    : String(variables);
+const select = (variables: unknown, cases: Record<string, unknown>) =>
+  identity(cases[firstValue(variables)] ?? cases.other ?? "");
 
 vi.mock("gt-react-native", () => ({
   GTProvider: (props: { readonly children?: unknown }) => props.children,
   initializeGT: () => {},
   msg: identity,
+  part,
+  plural,
+  select,
+  isMsg,
+  Select: (props: { readonly children?: unknown }) => props.children,
   T: (props: { readonly children?: unknown }) => props.children,
   Var: (props: { readonly children?: unknown }) => props.children,
   useGT: () => identity,
   useMessages: () => identity,
   useLocale: () => "en-US",
   useDefaultLocale: () => "en-US",
+  getCurrentMessages: () => identity,
+  mFallback: identity,
+  getNativeLocales: () => ["en-US"],
   getLocale: () => "en-US",
   decodeOptions: (message: string) => {
     const separator = message.lastIndexOf(":");
@@ -155,6 +195,10 @@ vi.mock("@generaltranslation/react-core/pure", () => ({
 vi.mock("gt-i18n", () => ({
   t: identity,
   msg: identity,
+  part,
+  plural,
+  select,
+  isMsg,
   m: identity,
   mFallback: identity,
   decodeMsg: (message: unknown) => message,

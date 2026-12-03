@@ -15,8 +15,8 @@ import type {
 } from "@t3tools/contracts";
 import { useContext, useEffect, useState } from "react";
 import { Alert, Pressable, TextInput, View } from "react-native";
-import { useGT, useMessages } from "gt-react-native";
-import { t } from "../../i18n/gt";
+import { useMessages } from "gt-react-native";
+import { t, useGT } from "../../i18n/gt";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
