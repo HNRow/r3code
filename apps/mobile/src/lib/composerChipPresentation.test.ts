@@ -20,10 +20,12 @@ describe("composerChipSizeSuffix", () => {
     // 单测里 mock 的 msg 直接返回英文原文，这里按后缀换成法语单位。
     const french = ((message: string | Msg) =>
       mFallback(message).replace(/ KB$/, " Ko").replace(/ MB$/, " Mo")) as MessageResolver;
-    expect(composerChipSizeSuffix({ kind: "file", sizeBytes: 12 * 1024 }, french)).toBe("12 Ko");
-    expect(composerChipSizeSuffix({ kind: "image", sizeBytes: 3 * 1024 * 1024 }, french)).toBe(
-      "3.0 Mo",
+    expect(composerChipSizeSuffix({ kind: "file", sizeBytes: 12 * 1024 }, french, "fr")).toBe(
+      "12 Ko",
     );
+    expect(
+      composerChipSizeSuffix({ kind: "image", sizeBytes: 3 * 1024 * 1024 }, french, "fr"),
+    ).toBe("3,0 Mo");
   });
 });
 
