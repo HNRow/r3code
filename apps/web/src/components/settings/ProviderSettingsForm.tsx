@@ -6,7 +6,6 @@ import {
   isSecretReference,
   isSecretSetting,
   type EnvironmentId,
-  type IdleCompactionMode,
   type ProviderSettingsFormAnnotation,
   type ProviderSettingsFormControl,
   type ProviderSettingsFormOption,
@@ -14,8 +13,9 @@ import {
   type SecretReference,
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
-import { PlusIcon, XIcon } from "lucide-react";
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
+import type { IdleCompactionMode } from "@t3tools/contracts";
+import { PlusIcon, XIcon } from "lucide-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
@@ -33,7 +33,6 @@ export type SettingsFormDefinition = Pick<ProviderClientDefinition, "settingsSch
   readonly driverKind?: ProviderClientDefinition["driverKind"];
 };
 import { SettingsRow } from "./settingsLayout";
-import "./providerFieldMessages";
 
 export interface ProviderSettingsFieldModel {
   readonly key: string;
@@ -206,7 +205,6 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
     "Path to the fx binary. All fx instances on this machine share its fx login.",
     msg("Path to the fx binary. All fx instances on this machine share its fx login."),
   ],
-  ["Path to the Grok CLI binary.", msg("Path to the Grok CLI binary.")],
   ["Path to the Kiro CLI binary.", msg("Path to the Kiro CLI binary.")],
   [
     "Path to the Muse Code binary on this environment. Sign in with muse login on that host.",
@@ -214,8 +212,8 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ],
   ["Path to the OpenCode binary.", msg("Path to the OpenCode binary.")],
   [
+    "Leave blank to let T3 Code spawn the server when needed.",
     "Leave blank to let R3 Code spawn the server when needed.",
-    msg("Leave blank to let R3 Code spawn the server when needed."),
   ],
   ["Stored separately on the host.", msg("Stored separately on the host.")],
   ["Path to the Pi coding agent binary.", msg("Path to the Pi coding agent binary.")],
@@ -638,7 +636,6 @@ function ProviderSettingsSelect({
   readonly className?: string | undefined;
   readonly onChange: ProviderSettingsFormProps["onChange"];
 }) {
-  const m = useMessages();
   const options = field.options ?? [];
   const fallback = options[0]?.value ?? "";
   const current = readSelectValue(value, field.key, options);
@@ -682,8 +679,16 @@ function ProviderSettingsTextInput({
   readonly descriptionId: string | undefined;
   readonly onChange: ProviderSettingsFormProps["onChange"];
 }) {
-  const m = useMessages();
-  const [rejected, setRejected] = useState<string | null>(null);
+  const persisted = readProviderConfigString(value, field.key);
+  const [rejectedState, setRejectedState] = useState<{
+    readonly persisted: string;
+    readonly value: string;
+  } | null>(null);
+  const rejected =
+    rejectedState !== null && rejectedState.persisted === persisted ? rejectedState.value : null;
+  if (rejectedState !== null && rejected === null) {
+    setRejectedState(null);
+  }
   return (
     <div className="flex w-full min-w-0 flex-col gap-1 @min-[32rem]/settings-row:w-56">
       <DraftInput
@@ -693,15 +698,15 @@ function ProviderSettingsTextInput({
         className="w-full max-w-full"
         type={field.control === "password" ? "password" : undefined}
         autoComplete={field.control === "password" ? "off" : undefined}
-        value={rejected ?? readProviderConfigString(value, field.key)}
+        value={rejected ?? persisted}
         placeholder={field.placeholder ? m(field.placeholder) : undefined}
         onCommit={(next) => {
           const clears = field.clearWhenEmpty === "omit" && next.trim().length === 0;
           if (!clears && field.accepts?.(next) === false) {
-            setRejected(next);
+            setRejectedState({ persisted, value: next });
             return;
           }
-          setRejected(null);
+          setRejectedState(null);
           onChange(nextProviderConfigWithFieldValue(value, field, next));
         }}
         aria-invalid={rejected !== null || undefined}
@@ -767,7 +772,7 @@ function ProviderSettingsFieldRow({
           onCheckedChange={(checked) =>
             onChange(nextProviderConfigWithFieldValue(value, field, Boolean(checked)))
           }
-          aria-label={field.label}
+          aria-label={m(field.label)}
           aria-describedby={descriptionId}
         />
       ) : field.control === "select" ? (
@@ -864,7 +869,7 @@ function ProviderSettingsFieldRow({
             onCheckedChange={(checked) =>
               onChange(nextProviderConfigWithFieldValue(value, field, Boolean(checked)))
             }
-            aria-label={field.label}
+            aria-label={m(field.label)}
           />
         </div>
       </FieldFrame>

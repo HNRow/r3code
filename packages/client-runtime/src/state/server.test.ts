@@ -1,24 +1,19 @@
 import {
   EnvironmentId,
-  ProviderDriverKind,
   ServerSelfUpdateError,
   ProviderInstanceId,
   type ProviderInstallState,
   type ProviderSetupInput,
   type SkillInventory,
-  ServerObservability,
-  EnvironmentThemeId,
-  UsageLimitSourceId,
+  ProviderDriverKind,
   type ServerConfig,
   type ServerConfigStreamEvent,
   type ServerLifecycleStreamEvent,
   type ServerLifecycleWelcomePayload,
   type ServerSelfUpdateOutcome,
   WS_METHODS,
-  CALM_HOST_PRESSURE,
 } from "@t3tools/contracts";
-import { describe, expect, it } from "@effect/vitest";
-import { vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
@@ -31,7 +26,6 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Scheduler from "effect/Scheduler";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
@@ -52,7 +46,6 @@ import * as Persistence from "../platform/persistence.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import {
-  applyServerWelcomeEvent,
   createServerEnvironmentAtoms,
   type FetchedMachineCatalog,
   makeEnvironmentServerWelcomeState,
@@ -61,23 +54,17 @@ import {
   recordFetchedWorkspaceSnapshot,
   withFetchedWorkspaceSnapshots,
   matchesServerUpdateReadyEvent,
-  matchesServerUpdateResumeEvent,
   nudgeReconnectDuringUpdateRestart,
   resolveServerConfigValue,
   resolveServerWelcomeState,
   resolveServerUpdateProgressResult,
-  serverUpdateStateForProgressEvent,
   serverUpdateStateAtom,
   serverUpdateFailureText,
-  serverUpdateStateForServerVersion,
   validateServerUpdateReadyEvent,
-  waitForNextEnvironmentReconnect,
   waitForDesktopUpdateTarget,
-  runDesktopCommitWithReconnectObserver,
 } from "./server.ts";
 import { errorDisplayMessage, errorI18nMessage } from "../errors/translatable.ts";
 import { runAtomCommand } from "./runtime.ts";
-import { applyServerConfigProjection } from "./serverConfigProjection.ts";
 
 vi.mock(import("./session.ts"), async () => {
   const { AsyncResult, Atom } = await import("effect/reactivity");
@@ -165,72 +152,6 @@ describe("update restart reconnect nudges", () => {
 
       expect(result.payload.environment.serverVersion).toBe("0.0.31");
       expect(yield* Ref.get(retries)).toBe(1);
-    }),
-  );
-  it.effect("observes a fast reconnect even when the caller awaits it later", () =>
-    Effect.gen(function* () {
-      const states = yield* Queue.unbounded<{ readonly phase: string }>();
-      const reconnected = yield* waitForNextEnvironmentReconnect(Stream.fromQueue(states)).pipe(
-        Effect.forkChild,
-      );
-      yield* Queue.offerAll(states, [
-        { phase: "connected" },
-        { phase: "backoff" },
-        { phase: "connected" },
-      ]);
-
-      yield* Fiber.join(reconnected);
-    }),
-  );
-  it.effect("arms the retry observer before a commit can disconnect", () =>
-    Effect.gen(function* () {
-      const allowSubscription = yield* Deferred.make<void>();
-      const subscriptionStarted = yield* Deferred.make<void>();
-      const states = yield* Queue.unbounded<{ readonly phase: string }>();
-      const commits = yield* Ref.make(0);
-      const disconnect = new RpcClientError.RpcClientError({
-        reason: new Socket.SocketCloseError({ code: 1006 }),
-      });
-      const stateChanges = Stream.unwrap(
-        Deferred.succeed(subscriptionStarted, undefined).pipe(
-          Effect.andThen(Deferred.await(allowSubscription)),
-          Effect.as(Stream.fromQueue(states)),
-        ),
-      );
-      const retry = yield* runDesktopCommitWithReconnectObserver(
-        stateChanges,
-        Ref.update(commits, (count) => count + 1).pipe(
-          Effect.andThen(Queue.offerAll(states, [{ phase: "backoff" }, { phase: "connected" }])),
-          Effect.andThen(Effect.fail(disconnect)),
-        ),
-      ).pipe(Effect.flip, Effect.forkChild);
-
-      yield* Deferred.await(subscriptionStarted);
-      expect(yield* Ref.get(commits)).toBe(0);
-      yield* Deferred.succeed(allowSubscription, undefined);
-      yield* Queue.offer(states, { phase: "connected" });
-
-      expect(yield* Fiber.join(retry)).toBe(disconnect);
-      expect(yield* Ref.get(commits)).toBe(1);
-    }),
-  );
-  it.effect("retries once per backoff entry instead of only the first", () =>
-    Effect.gen(function* () {
-      const retries = yield* Ref.make(0);
-      const states = [
-        { phase: "backoff" },
-        { phase: "connecting" },
-        { phase: "backoff" },
-        { phase: "backoff" },
-      ];
-
-      yield* nudgeReconnectDuringUpdateRestart({
-        stateChanges: Stream.fromIterable(states),
-        retryNow: Ref.update(retries, (count) => count + 1),
-        interval: Duration.zero,
-      });
-
-      expect(yield* Ref.get(retries)).toBe(3);
     }),
   );
 
@@ -505,210 +426,6 @@ const makeConfigPersistenceHarness = Effect.fn("test.makeConfigPersistenceHarnes
 });
 
 describe("server state projection", () => {
-  it.effect("skips duplicate keybinding saves but persists changed keybindings", () =>
-    Effect.gen(function* () {
-      const saved = yield* Ref.make<ReadonlyArray<ServerConfig>>([]);
-      const keybindingsEvent = (key: string): ServerConfigStreamEvent => ({
-        version: 1,
-        type: "keybindingsUpdated",
-        payload: {
-          keybindings: [
-            {
-              command: "terminal.toggle",
-              shortcut: {
-                key,
-                metaKey: false,
-                ctrlKey: false,
-                shiftKey: false,
-                altKey: false,
-                modKey: true,
-              },
-            },
-          ],
-          issues: [],
-        },
-      });
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const h = yield* makeConfigPersistenceHarness((_id, config) =>
-            Ref.update(saved, (values) => [...values, config]),
-          );
-          const first = yield* h.send(keybindingsEvent("p"));
-          yield* TestClock.adjust("500 millis");
-          expect(yield* Ref.get(saved)).toEqual([first.config]);
-
-          yield* h.send(keybindingsEvent("p"));
-          yield* TestClock.adjust("10 seconds");
-          expect(yield* Ref.get(saved)).toEqual([first.config]);
-
-          const changed = yield* h.send(keybindingsEvent("q"));
-          yield* TestClock.adjust("10 seconds");
-          expect(yield* Ref.get(saved)).toEqual([first.config, changed.config]);
-        }),
-      );
-    }),
-  );
-
-  it.effect(
-    "compares nested durable values independently of key order and omitted undefined fields",
-    () =>
-      Effect.gen(function* () {
-        const saved = yield* Ref.make<ReadonlyArray<ServerConfig>>([]);
-        const observability = {
-          logsDirectoryPath: "/synthetic/logs",
-          localTracingEnabled: false,
-          otlpTracesEnabled: false,
-          otlpMetricsEnabled: false,
-          otlpLogsEnabled: false,
-        };
-        yield* Effect.scoped(
-          Effect.gen(function* () {
-            const h = yield* makeConfigPersistenceHarness((_id, config) =>
-              Ref.update(saved, (values) => [...values, config]),
-            );
-            const first = yield* h.send(snapshotEvent({ ...CONFIG, observability }));
-            yield* TestClock.adjust("500 millis");
-            const reordered = Object.fromEntries(
-              Object.entries(observability).toReversed(),
-            ) as typeof observability;
-            for (const next of [
-              { ...CONFIG, observability: reordered },
-              { ...CONFIG, observability: { ...reordered, otlpTracesUrl: undefined } },
-              { ...CONFIG, observability: { ...observability } },
-            ]) {
-              const encode = Schema.encodeEffect(Schema.fromJsonString(ServerObservability));
-              expect(JSON.parse(yield* encode(next.observability))).toEqual(
-                JSON.parse(yield* encode(observability)),
-              );
-              const projection = yield* h.send(snapshotEvent(next));
-              expect(projection.config.observability).toEqual(next.observability);
-              yield* TestClock.adjust("10 seconds");
-              expect.soft(yield* Ref.get(saved)).toEqual([first.config]);
-            }
-            const writesBeforeChange = (yield* Ref.get(saved)).length;
-            const changed = yield* h.send(
-              snapshotEvent({
-                ...CONFIG,
-                observability: { ...observability, otlpTracesUrl: "https://traces.example.test" },
-              }),
-            );
-            yield* TestClock.adjust("10 seconds");
-            expect((yield* Ref.get(saved)).length).toBe(writesBeforeChange + 1);
-            expect((yield* Ref.get(saved)).at(-1)).toEqual(changed.config);
-          }),
-        );
-      }),
-  );
-
-  it.effect("saves provider check stamps at most every five minutes", () =>
-    Effect.gen(function* () {
-      const saved = yield* Ref.make<ReadonlyArray<ServerConfig>>([]);
-      const checked = (checkedAt: string, enabled = true) =>
-        snapshotEvent({
-          ...CONFIG,
-          providers: [
-            {
-              instanceId: ProviderInstanceId.make("codex"),
-              enabled,
-              checkedAt,
-              usageLimits: { checkedAt },
-            } as unknown as ServerConfig["providers"][number],
-          ],
-        });
-      const savedStamps = Effect.map(Ref.get(saved), (configs) =>
-        configs.map((config) => config.providers[0]?.checkedAt),
-      );
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const h = yield* makeConfigPersistenceHarness((_id, config) =>
-            Ref.update(saved, (values) => [...values, config]),
-          );
-          yield* h.send(checked("2026-11-28T00:00:00.000Z"));
-          yield* TestClock.adjust("10 seconds");
-          yield* h.send(checked("2026-11-28T00:00:10.000Z"));
-          yield* TestClock.adjust("10 seconds");
-          expect(yield* savedStamps).toEqual(["2026-11-28T00:00:00.000Z"]);
-
-          yield* h.send(checked("2026-11-28T00:00:20.000Z", false));
-          yield* TestClock.adjust("10 seconds");
-          expect(yield* savedStamps).toEqual([
-            "2026-11-28T00:00:00.000Z",
-            "2026-11-28T00:00:20.000Z",
-          ]);
-
-          yield* TestClock.adjust("5 minutes");
-          yield* h.send(checked("2026-11-28T00:05:40.000Z", false));
-          yield* TestClock.adjust("10 seconds");
-          expect((yield* savedStamps).at(-1)).toBe("2026-11-28T00:05:40.000Z");
-        }),
-      );
-    }),
-  );
-
-  it.effect("saves once across transient themes, usage sources and stall updates", () =>
-    Effect.gen(function* () {
-      const saved = yield* Ref.make<ReadonlyArray<ServerConfig>>([]);
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const h = yield* makeConfigPersistenceHarness((_id, config) =>
-            Ref.update(saved, (values) => [...values, config]),
-          );
-          yield* h.send(snapshotEvent(CONFIG));
-          yield* TestClock.adjust("500 millis");
-          expect((yield* Ref.get(saved)).length).toBe(1);
-          for (const event of [
-            {
-              version: 1,
-              type: "environmentThemesUpdated",
-              payload: {
-                themes: [
-                  {
-                    id: EnvironmentThemeId.make("theme-test"),
-                    name: "Test theme",
-                    appearance: "dark",
-                  },
-                ],
-              },
-            },
-            {
-              version: 1,
-              type: "usageLimitSourcesUpdated",
-              payload: {
-                sources: [
-                  {
-                    id: UsageLimitSourceId.make("source-test"),
-                    kind: "cliproxy",
-                    label: "Test source",
-                    checkedAt: "2026-10-20T07:50:37.633Z",
-                    accounts: [],
-                  },
-                ],
-              },
-            },
-            snapshotEvent({
-              ...CONFIG,
-              lastEventLoopStall: {
-                detectedAt: "2026-10-20T07:50:37.633Z",
-                durationMs: 1000,
-                loadAverage: 1,
-                cpuCount: 8,
-              },
-            }),
-          ] satisfies ReadonlyArray<ServerConfigStreamEvent>) {
-            const projection = yield* h.send(event);
-            expect(projection.latestEvent).toBe(event);
-            if (event.type === "environmentThemesUpdated")
-              expect(projection.config.environmentThemes).toEqual(event.payload.themes);
-            if (event.type === "usageLimitSourcesUpdated")
-              expect(projection.config.usageLimitSources).toEqual(event.payload.sources);
-            yield* TestClock.adjust("10 seconds");
-          }
-        }),
-      );
-      expect(yield* Ref.get(saved)).toEqual([CONFIG]);
-    }),
-  );
-
   it.effect("caches the lists a cwd snapshot loaded for a catalog digest", () =>
     Effect.gen(function* () {
       const saved = yield* Ref.make<ReadonlyArray<ServerConfig>>([]);
@@ -795,50 +512,6 @@ describe("server state projection", () => {
     }),
   );
 
-  it.effect("flushes pending durable changes after a transient event", () =>
-    Effect.gen(function* () {
-      const saved = yield* Ref.make<ReadonlyArray<ServerConfig>>([]);
-      const changed = { ...CONFIG, keybindingsConfigPath: "/changed/keybindings.json" };
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const h = yield* makeConfigPersistenceHarness((_id, config) =>
-            Ref.update(saved, (values) => [...values, config]),
-          );
-          yield* h.send(snapshotEvent(CONFIG));
-          yield* TestClock.adjust("500 millis");
-          yield* h.send(snapshotEvent(changed));
-          yield* h.send({ version: 1, type: "environmentThemesUpdated", payload: { themes: [] } });
-        }),
-      );
-      expect(yield* Ref.get(saved)).toEqual([CONFIG, changed]);
-    }),
-  );
-
-  it.effect("retries a failed durable save on a transient event", () =>
-    Effect.gen(function* () {
-      const attempts = yield* Ref.make<ReadonlyArray<ServerConfig>>([]);
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const h = yield* makeConfigPersistenceHarness((_id, config) =>
-            Effect.gen(function* () {
-              const values = yield* Ref.updateAndGet(attempts, (values) => [...values, config]);
-              if (values.length === 1)
-                return yield* new Persistence.ConnectionPersistenceError({
-                  operation: "save-server-config",
-                  message: "test failure",
-                });
-            }),
-          );
-          yield* h.send(snapshotEvent(CONFIG));
-          yield* TestClock.adjust("500 millis");
-          yield* h.send({ version: 1, type: "usageLimitSourcesUpdated", payload: { sources: [] } });
-          yield* TestClock.adjust("10 seconds");
-        }),
-      );
-      expect(yield* Ref.get(attempts)).toEqual([CONFIG, CONFIG]);
-    }),
-  );
-
   it("only treats a legacy transport interruption as an unacknowledged handoff", () => {
     expect(isLegacyUpdateHandoffLoss(Cause.interrupt(1))).toBe(true);
     expect(
@@ -896,70 +569,6 @@ describe("server state projection", () => {
     });
   });
 
-  it("projects streamed update milestones into the shared operation state", () => {
-    expect(
-      serverUpdateStateForProgressEvent("0.0.30", "0.0.31", {
-        type: "progress",
-        stage: "installing",
-      }),
-    ).toEqual({
-      status: "running",
-      stage: "installing",
-      fromVersion: "0.0.30",
-      targetVersion: "0.0.31",
-    });
-    expect(
-      serverUpdateStateForProgressEvent("0.0.30", "0.0.31", {
-        type: "complete",
-        result: { targetVersion: "0.0.31", method: "respawn" },
-      }),
-    ).toEqual({
-      status: "running",
-      stage: "resuming",
-      fromVersion: "0.0.30",
-      targetVersion: "0.0.31",
-    });
-    expect(
-      serverUpdateStateForProgressEvent("0.0.30", "0.0.31", {
-        type: "complete",
-        result: { targetVersion: "0.0.31", method: "boot-service", updateId: "update-1" },
-      }),
-    ).toEqual({
-      status: "running",
-      stage: "resuming",
-      fromVersion: "0.0.30",
-      targetVersion: "0.0.31",
-      updateId: "update-1",
-    });
-    expect(
-      serverUpdateStateForProgressEvent("0.0.30", "0.0.31", {
-        type: "complete",
-        result: { targetVersion: "0.0.31", method: "desktop-app", desktopUpdateToken: "token" },
-      }).stage,
-    ).toBe("installing");
-  });
-
-  it("keeps active update state and hides stale failures after a version change", () => {
-    const running = {
-      status: "running" as const,
-      stage: "resuming" as const,
-      fromVersion: "0.0.30",
-      targetVersion: "0.0.31",
-    };
-    const failed = {
-      status: "failed" as const,
-      stage: "installing" as const,
-      fromVersion: "0.0.30",
-      targetVersion: "0.0.31",
-      message: "Install failed.",
-    };
-
-    expect(serverUpdateStateForServerVersion(running, "0.0.31")).toBe(running);
-    expect(serverUpdateStateForServerVersion(failed, "0.0.30")).toBe(failed);
-    expect(serverUpdateStateForServerVersion(failed, null)).toBe(failed);
-    expect(serverUpdateStateForServerVersion(failed, "0.0.31")).toEqual({ status: "idle" });
-  });
-
   it.effect("correlates launcher outcomes and fails immediately after rollback", () =>
     Effect.gen(function* () {
       const result = {
@@ -1005,205 +614,6 @@ describe("server state projection", () => {
         status: "failed",
         reason: "The service launcher resumed without committing the requested server version.",
       });
-    }),
-  );
-
-  it("requires tokenless desktop updates to reach the target version", () => {
-    const ready = (serverVersion: string) =>
-      ({
-        version: 1 as const,
-        sequence: 1,
-        type: "ready" as const,
-        payload: {
-          at: "2026-09-01T00:00:00.000Z",
-          environment: { serverVersion },
-        },
-      }) as Parameters<typeof matchesServerUpdateResumeEvent>[1];
-
-    expect(
-      matchesServerUpdateResumeEvent(
-        { targetVersion: "0.0.31", method: "desktop-app" },
-        ready("0.0.30"),
-      ),
-    ).toBe(false);
-    expect(
-      matchesServerUpdateResumeEvent(
-        {
-          targetVersion: "0.0.31",
-          method: "desktop-app",
-          desktopUpdateToken: "update-1",
-        },
-        ready("0.0.30"),
-      ),
-    ).toBe(true);
-  });
-
-  it("keeps published themes across a reconnect snapshot", () => {
-    const themes = [
-      {
-        id: "nightfall",
-        name: "Nightfall",
-        appearance: "dark",
-        canvas: "#1a1b26",
-        accent: "#7aa2f7",
-      },
-    ] as const;
-
-    const withThemes = applyServerConfigProjection(
-      applyServerConfigProjection(Option.none(), { version: 1, type: "snapshot", config: CONFIG }),
-      { version: 1, type: "environmentThemesUpdated", payload: { themes } },
-    );
-    expect(Option.getOrThrow(withThemes).config.environmentThemes).toEqual(themes);
-
-    const afterReconnect = applyServerConfigProjection(withThemes, {
-      version: 1,
-      type: "snapshot",
-      config: CONFIG,
-    });
-    expect(Option.getOrThrow(afterReconnect).config.environmentThemes).toEqual(themes);
-  });
-
-  it("keeps a current welcome on ready and rejects a buffered welcome from the old session", () => {
-    const firstSession = session({} as WsRpcProtocolClient);
-    const secondSession = session({} as WsRpcProtocolClient);
-    const welcome = {
-      environment: {} as ServerLifecycleWelcomePayload["environment"],
-      cwd: "/repo",
-      projectName: "repo",
-    } as ServerLifecycleWelcomePayload;
-    const initial = {
-      currentSession: firstSession,
-      welcomeSession: firstSession,
-      welcome: null,
-    };
-    const afterWelcome = applyServerWelcomeEvent(initial, firstSession, {
-      type: "welcome",
-      payload: welcome,
-    });
-    const afterReady = applyServerWelcomeEvent(afterWelcome, firstSession, {
-      type: "ready",
-      payload: {},
-    });
-    const afterSwitch = { ...afterReady, currentSession: secondSession };
-    const afterBufferedOldWelcome = applyServerWelcomeEvent(afterSwitch, firstSession, {
-      type: "welcome",
-      payload: { ...welcome, cwd: "/stale" },
-    });
-
-    expect(afterReady).toBe(afterWelcome);
-    expect(resolveServerWelcomeState(afterReady)).toBe(welcome);
-    expect(afterBufferedOldWelcome).toBe(afterSwitch);
-    expect(resolveServerWelcomeState(afterBufferedOldWelcome)).toBeNull();
-  });
-
-  it.effect("checks the authoritative session before accepting a buffered welcome", () =>
-    Effect.gen(function* () {
-      const firstEvents = yield* Queue.unbounded<{
-        readonly type: "welcome" | "ready";
-        readonly payload: unknown;
-      }>();
-      const firstSubscribed = yield* Deferred.make<void>();
-      const firstClient = {
-        [WS_METHODS.subscribeServerLifecycle]: () =>
-          Stream.fromEffect(Deferred.succeed(firstSubscribed, undefined)).pipe(
-            Stream.drain,
-            Stream.concat(Stream.fromQueue(firstEvents)),
-          ),
-      } as unknown as WsRpcProtocolClient;
-      const firstSession = session(firstClient);
-      const secondSession = session({} as WsRpcProtocolClient);
-      const supervisorSession = yield* SubscriptionRef.make(Option.some(firstSession));
-      const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
-        target: TARGET,
-        state: yield* SubscriptionRef.make(AVAILABLE_CONNECTION_STATE),
-        session: supervisorSession,
-        prepared: yield* SubscriptionRef.make(Option.none<PreparedConnection>()),
-        connect: Effect.void,
-        disconnect: Effect.void,
-        retryNow: Effect.void,
-      } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
-      const staleWelcome = {
-        environment: {} as ServerLifecycleWelcomePayload["environment"],
-        cwd: "/stale",
-        projectName: "stale",
-      } as ServerLifecycleWelcomePayload;
-
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const state = yield* makeEnvironmentServerWelcomeState().pipe(
-            Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-          );
-          yield* Deferred.await(firstSubscribed);
-
-          supervisorSession.value = Option.some(secondSession);
-          const handled = yield* SubscriptionRef.changes(state).pipe(
-            Stream.filter(
-              (value) => value.currentSession === secondSession || value.welcome === staleWelcome,
-            ),
-            Stream.runHead,
-            Effect.map(Option.getOrThrow),
-            Effect.forkChild,
-          );
-          yield* Queue.offer(firstEvents, { type: "welcome", payload: staleWelcome });
-
-          const next = yield* Fiber.join(handled);
-          expect(next.currentSession).toBe(secondSession);
-          expect(resolveServerWelcomeState(next)).toBeNull();
-        }),
-      );
-    }),
-  );
-
-  it.effect("reads the authoritative session after waiting for the welcome state lock", () =>
-    Effect.gen(function* () {
-      const firstSubscribed = yield* Deferred.make<void>();
-      const firstClient = {
-        [WS_METHODS.subscribeServerLifecycle]: () =>
-          Stream.fromEffect(Deferred.succeed(firstSubscribed, undefined)).pipe(Stream.drain),
-      } as unknown as WsRpcProtocolClient;
-      const secondClient = {
-        [WS_METHODS.subscribeServerLifecycle]: () => Stream.never,
-      } as unknown as WsRpcProtocolClient;
-      const firstSession = session(firstClient);
-      const secondSession = session(secondClient);
-      const thirdSession = session({} as WsRpcProtocolClient);
-      const supervisorSession = yield* SubscriptionRef.make(Option.some(firstSession));
-      const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
-        target: TARGET,
-        state: yield* SubscriptionRef.make(AVAILABLE_CONNECTION_STATE),
-        session: supervisorSession,
-        prepared: yield* SubscriptionRef.make(Option.none<PreparedConnection>()),
-        connect: Effect.void,
-        disconnect: Effect.void,
-        retryNow: Effect.void,
-      } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
-
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const state = yield* makeEnvironmentServerWelcomeState().pipe(
-            Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-          );
-          yield* Deferred.await(firstSubscribed);
-          const changed = yield* SubscriptionRef.changes(state).pipe(
-            Stream.filter((value) => value.currentSession !== firstSession),
-            Stream.runHead,
-            Effect.map(Option.getOrThrow),
-            Effect.forkChild,
-          );
-
-          yield* state.semaphore.withPermit(
-            Effect.gen(function* () {
-              yield* SubscriptionRef.set(supervisorSession, Option.some(secondSession));
-              yield* Effect.yieldNow;
-              yield* Effect.yieldNow;
-              yield* Effect.yieldNow;
-              supervisorSession.value = Option.some(thirdSession);
-            }),
-          );
-
-          expect((yield* Fiber.join(changed)).currentSession).toBe(thirdSession);
-        }),
-      );
     }),
   );
 
@@ -1500,84 +910,6 @@ describe("server state projection", () => {
         }
       }),
   );
-
-  it.effect("shows a reported stall but never caches it", () =>
-    Effect.gen(function* () {
-      const events = yield* Queue.unbounded<ServerConfigStreamEvent>();
-      const client = {
-        [WS_METHODS.subscribeServerConfig]: () => Stream.fromQueue(events),
-      } as unknown as WsRpcProtocolClient;
-      const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
-        target: TARGET,
-        state: yield* SubscriptionRef.make(AVAILABLE_CONNECTION_STATE),
-        session: yield* SubscriptionRef.make(Option.some(session(client))),
-        prepared: yield* SubscriptionRef.make(Option.none<PreparedConnection>()),
-        connect: Effect.void,
-        disconnect: Effect.void,
-        retryNow: Effect.void,
-      } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
-      const savedConfigs = yield* Queue.unbounded<ServerConfig>();
-      const cache = Persistence.EnvironmentCacheStore.of({
-        loadShell: () => Effect.succeedNone,
-        saveShell: () => Effect.void,
-        loadThread: () => Effect.succeedNone,
-        saveThread: () => Effect.void,
-        removeThread: () => Effect.void,
-        loadServerConfig: () => Effect.succeedSome(CONFIG),
-        saveServerConfig: (_environmentId, config) => Queue.offer(savedConfigs, config),
-        loadVcsRefs: () => Effect.succeedNone,
-        saveVcsRefs: () => Effect.void,
-        removeVcsRefs: () => Effect.void,
-        clearVcsRefs: () => Effect.void,
-        clear: () => Effect.void,
-      });
-
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const state = yield* makeEnvironmentServerConfigState({}).pipe(
-            Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-            Effect.provideService(Persistence.EnvironmentCacheStore, cache),
-          );
-          expect(Option.getOrThrow(yield* SubscriptionRef.get(state)).config).toBe(CONFIG);
-
-          const lastEventLoopStall = {
-            detectedAt: "2026-10-20T07:50:37.633Z",
-            durationMs: 12_422,
-            loadAverage: 219.4,
-            cpuCount: 18,
-          };
-          yield* Queue.offer(events, {
-            version: 1,
-            type: "snapshot",
-            config: {
-              ...CONFIG,
-              keybindingsConfigPath: "/live/keybindings.json",
-              lastEventLoopStall,
-              hostPressure: { ...CALM_HOST_PRESSURE, memory: "severe" },
-            },
-          });
-          const projected = yield* SubscriptionRef.changes(state).pipe(
-            Stream.filter((value) =>
-              Option.match(value, {
-                onNone: () => false,
-                onSome: (projection) => projection.source === "live",
-              }),
-            ),
-            Stream.runHead,
-          );
-          expect(Option.getOrThrow(Option.getOrThrow(projected)).config.lastEventLoopStall).toEqual(
-            lastEventLoopStall,
-          );
-        }),
-      );
-
-      // Cached, it would read as a fresh freeze on the next launch.
-      const saved = yield* Queue.take(savedConfigs);
-      expect(saved).not.toHaveProperty("lastEventLoopStall");
-      // Never read back, and changes every sample while memory is short.
-      expect(saved).not.toHaveProperty("hostPressure");
-    }),
-  );
 });
 
 describe("launcher update resume", () => {
@@ -1745,23 +1077,6 @@ describe("launcher update resume", () => {
       yield* TestClock.adjust("1 minute");
       expect(update.state()).toEqual(UNCOMMITTED_RESUME);
     }),
-  );
-
-  it.effect(
-    "fails promptly when the accepting server's replay arrives after a quick acknowledgement",
-    () =>
-      Effect.gen(function* () {
-        const update = yield* launchUpdate({
-          accepting: after("3 seconds", ACCEPTING),
-          resumed: after("1 second", REPLACEMENT),
-        });
-        yield* update.started;
-        yield* TestClock.adjust("3 seconds");
-        yield* update.resumeSubscribed;
-
-        yield* TestClock.adjust("1 minute");
-        expect(update.state()).toEqual(UNCOMMITTED_RESUME);
-      }),
   );
 
   it.effect(

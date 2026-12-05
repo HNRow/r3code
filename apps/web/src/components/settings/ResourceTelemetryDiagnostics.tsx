@@ -37,6 +37,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { msg, T, useMessages, Var, plural, part } from "gt-react";
+import { useGT } from "~/i18n/gt";
 import { m, type MessageResolver } from "../../i18n/messages";
 
 import {
@@ -56,6 +57,7 @@ import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
 import {
   formatCpuTime,
+  formatHistoryWindowLabel,
   formatSamplingStatus,
   processIdentityKey,
   resourceHistoryBarHeight,
@@ -64,39 +66,13 @@ import {
   visibleResourceTelemetryProcesses,
 } from "./ResourceTelemetryDiagnostics.logic";
 import { SettingsSection } from "./settingsLayout";
-
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { useGT, t } from "~/i18n/gt";
 
 const HISTORY_WINDOWS = [
-  {
-    get label() {
-      return t("5m");
-    },
-    windowMs: 5 * 60_000,
-    bucketMs: 15_000,
-  },
-  {
-    get label() {
-      return t("15m");
-    },
-    windowMs: 15 * 60_000,
-    bucketMs: 30_000,
-  },
-  {
-    get label() {
-      return t("30m");
-    },
-    windowMs: 30 * 60_000,
-    bucketMs: 60_000,
-  },
-  {
-    get label() {
-      return t("1h");
-    },
-    windowMs: 60 * 60_000,
-    bucketMs: 2 * 60_000,
-  },
+  { windowMs: 5 * 60_000, bucketMs: 15_000 },
+  { windowMs: 15 * 60_000, bucketMs: 30_000 },
+  { windowMs: 30 * 60_000, bucketMs: 60_000 },
+  { windowMs: 60 * 60_000, bucketMs: 2 * 60_000 },
 ] as const;
 
 function formatRate(value: number): string {
@@ -406,6 +382,7 @@ function HistoryWindowSelector({
   onSelect: (windowMs: number) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   return (
     <ToggleGroup
       aria-label={gt`Resource history period`}
@@ -418,7 +395,7 @@ function HistoryWindowSelector({
     >
       {HISTORY_WINDOWS.map((option) => (
         <Toggle key={option.windowMs} value={String(option.windowMs)}>
-          {option.label}
+          {formatHistoryWindowLabel(option.windowMs, messages)}
         </Toggle>
       ))}
     </ToggleGroup>
