@@ -559,6 +559,9 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
         const args: Array<string> = ["--json"];
         if (nativeThreadId !== null) args.push("--resume", nativeThreadId);
         args.push("-p", turnInput.message.text);
+        if (options.settings.provider) args.push("--provider", options.settings.provider);
+        if (options.settings.apiBase) args.push("--api-base", options.settings.apiBase);
+        if (options.settings.apiKeyEnv) args.push("--api-key-env", options.settings.apiKeyEnv);
         const model =
           turnInput.modelSelection.model === FREEHAND_DEFAULT_MODEL
             ? undefined

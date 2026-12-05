@@ -46,6 +46,7 @@ describe("freehandResultOutcome", () => {
   it("maps the CLI's result statuses", () => {
     expect(freehandResultOutcome("done")).toBe("completed");
     expect(freehandResultOutcome("stopped")).toBe("completed");
+    expect(freehandResultOutcome("replied")).toBe("completed");
     expect(freehandResultOutcome("interrupted")).toBe("interrupted");
     expect(freehandResultOutcome("stopped_usage_limit")).toBe("usage_limit");
     expect(freehandResultOutcome("error")).toBe("failed");

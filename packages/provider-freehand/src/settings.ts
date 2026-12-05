@@ -20,13 +20,39 @@ export const FreehandSettings = makeProviderSettingsSchema(
         providerSettingsForm: { placeholder: "freehand", clearWhenEmpty: "omit" },
       }),
     ),
+    // Empty keeps Freehand's own provider and sign-in; `openai-chat` plus an address
+    // points every turn at an OpenAI-compatible endpoint, such as a local model server.
+    provider: Schema.String.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "Provider",
+        description: "Passed as `--provider`; leave empty for Freehand's own default.",
+        providerSettingsForm: { placeholder: "openai-chat", clearWhenEmpty: "omit" },
+      }),
+    ),
+    apiBase: Schema.String.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "API base",
+        description: "OpenAI-compatible base URL, including `/v1` when the server wants it.",
+        providerSettingsForm: { placeholder: "http://localhost:8000/v1", clearWhenEmpty: "omit" },
+      }),
+    ),
+    apiKeyEnv: Schema.String.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "API key variable",
+        description: "Environment variable holding the key; passed as `--api-key-env`.",
+        providerSettingsForm: { placeholder: "FREEHAND_API_KEY", clearWhenEmpty: "omit" },
+      }),
+    ),
     customModels: Schema.Array(CustomModelSetting).pipe(
       Schema.withDecodingDefault(Effect.succeed([])),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
   },
   {
-    order: ["binaryPath"],
+    order: ["binaryPath", "provider", "apiBase", "apiKeyEnv"],
   },
 );
 export type FreehandSettings = typeof FreehandSettings.Type;

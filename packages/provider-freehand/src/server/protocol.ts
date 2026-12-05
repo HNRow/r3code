@@ -98,7 +98,8 @@ export const parseFreehandEvent = (line: string) => {
   }
 };
 
-const FREEHAND_SUCCESS_STATUSES: ReadonlySet<string> = new Set(["done", "stopped"]);
+// `replied` is what a resumed session reports after answering one message.
+const FREEHAND_SUCCESS_STATUSES: ReadonlySet<string> = new Set(["done", "stopped", "replied"]);
 const FREEHAND_USAGE_STATUSES: ReadonlySet<string> = new Set(["stopped_usage_limit"]);
 
 export const freehandResultOutcome = (
