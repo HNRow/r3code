@@ -42,6 +42,17 @@ import { freehandResultOutcome, parseFreehandEvent, type FreehandEvent } from ".
 const toolInputText = (args: unknown) =>
   typeof args === "string" ? args : JSON.stringify(args ?? {});
 
+// A name like FREEHAND_API_KEY; anything else is a pasted key, sent through a variable we set.
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const isEnvName = (value: string) => ENV_NAME.test(value) && value.length <= 64;
+const PASTED_KEY_VARIABLE = "FREEHAND_T3_API_KEY";
+const apiKeyEnvironment = (apiKeyEnv: string, base: NodeJS.ProcessEnv) => {
+  if (apiKeyEnv === "") return { name: "", environment: base };
+  return isEnvName(apiKeyEnv)
+    ? { name: apiKeyEnv, environment: base }
+    : { name: PASTED_KEY_VARIABLE, environment: { ...base, [PASTED_KEY_VARIABLE]: apiKeyEnv } };
+};
+
 export const FREEHAND_PROVIDER = ProviderDriverKind.make("freehand");
 const DEFAULT_FREEHAND_SETTINGS = Schema.decodeSync(FreehandSettings)({});
 
@@ -561,7 +572,8 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
         args.push("-p", turnInput.message.text);
         if (options.settings.provider) args.push("--provider", options.settings.provider);
         if (options.settings.apiBase) args.push("--api-base", options.settings.apiBase);
-        if (options.settings.apiKeyEnv) args.push("--api-key-env", options.settings.apiKeyEnv);
+        const apiKey = apiKeyEnvironment(options.settings.apiKeyEnv, options.environment);
+        if (apiKey.name) args.push("--api-key-env", apiKey.name);
         const model =
           turnInput.modelSelection.model === FREEHAND_DEFAULT_MODEL
             ? options.settings.model || undefined
@@ -578,7 +590,7 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
           Effect.gen(function* () {
             const command = ChildProcess.make(spawn.command, [...spawn.args], {
               cwd: turnInput.runtimePolicy.cwd ?? providerHost.paths.cwd,
-              env: options.environment,
+              env: apiKey.environment,
             });
             const handle = yield* spawner.spawn(command);
             turn.kill = () => handle.kill({ killSignal: "SIGINT" }).pipe(Effect.ignore);

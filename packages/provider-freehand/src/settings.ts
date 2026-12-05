@@ -42,7 +42,7 @@ export const FreehandSettings = makeProviderSettingsSchema(
       Schema.withDecodingDefault(Effect.succeed("")),
       Schema.annotateKey({
         title: "API key variable",
-        description: "Environment variable holding the key; passed as `--api-key-env`.",
+        description: "Environment variable name that holds the key, or paste the key itself.",
         providerSettingsForm: { placeholder: "FREEHAND_API_KEY", clearWhenEmpty: "omit" },
       }),
     ),

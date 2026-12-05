@@ -183,7 +183,9 @@ export const checkFreehandProviderStatus = Effect.fn("FreehandProvider.checkStat
         ? {
             status: "authenticated",
             type: "api_key",
-            label: `API key from $${settings.apiKeyEnv}`,
+            label: /^[A-Za-z_][A-Za-z0-9_]{0,63}$/u.test(settings.apiKeyEnv)
+              ? `API key from $${settings.apiKeyEnv}`
+              : "API key",
           }
         : { status: "unauthenticated" },
       ...(endpointReady
