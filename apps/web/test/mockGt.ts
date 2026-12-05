@@ -142,7 +142,7 @@ vi.mock("gt-react", () => ({
   part,
   isMsg,
   Select: (props: { readonly children?: unknown }) => props.children,
-  getTranslationsSnapshot: () => ({}),
+  getTranslationsSnapshot: async () => ({}),
   msg: identity,
   decodeMsg: identity,
   t: identity,

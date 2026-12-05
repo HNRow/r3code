@@ -5,6 +5,11 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 
+// 全局 setup 把 gt-react 换成了直通 mock；语言相关的断言要真实翻译。
+vi.mock("gt-react", async (importOriginal) => importOriginal());
+vi.mock("gt-i18n", async (importOriginal) => importOriginal());
+vi.mock("@generaltranslation/react-core/pure", async (importOriginal) => importOriginal());
+
 // Prepare the real worker before tests; Vite's worker transform adds a large inline source map.
 const { refresh, assetUrlState, pdfOpens, pdfWorkerUrl } = await vi.hoisted(async () => {
   const { default: source } = await import("pdfjs-dist/build/pdf.worker.min.mjs?raw");

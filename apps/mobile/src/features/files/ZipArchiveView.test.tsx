@@ -13,6 +13,9 @@ const server = vi.hoisted(() => ({
   refresh: vi.fn(async () => "file:///first.zip"),
 }));
 
+vi.mock("gt-react-native", async (importOriginal) => importOriginal());
+vi.mock("gt-i18n", async (importOriginal) => importOriginal());
+vi.mock("@generaltranslation/react-core/pure", async (importOriginal) => importOriginal());
 vi.mock("../../state/entities", () => ({
   useEnvironmentServerConfig: () => ({ environment: { capabilities: server.capabilities } }),
 }));

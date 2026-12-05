@@ -7,7 +7,10 @@ import {
 } from "@t3tools/contracts";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { initializeGT } from "gt-react-native/testing";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+beforeAll(() => initializeGT({ defaultLocale: "en" }));
 
 interface PendingRequest {
   readonly environmentId: EnvironmentId;
@@ -40,11 +43,13 @@ vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
     return promise;
   }) as never,
 }));
-vi.mock("gt-react-native", () => ({
-  msg: (message: string) => message,
-  useGT: () => (message: string) => message,
-  useMessages: () => (message: string) => message,
-}));
+vi.mock("gt-react-native", async () => {
+  // 组件用模板写法 gt`...`，模板数组拼回原文即可。
+  const id = (message: string | ReadonlyArray<string>) =>
+    Array.isArray(message) ? message.join("") : message;
+  const { initializeGT } = await import("gt-react-native/testing");
+  return { initializeGT, msg: id, useGT: () => id, useMessages: () => id };
+});
 vi.mock("react-native", () => ({
   Platform: { OS: "web" },
   View: ({ children }: { children?: ReactNode }) => children,

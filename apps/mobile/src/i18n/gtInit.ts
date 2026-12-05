@@ -45,10 +45,13 @@ const globalConditionStore = createConditionStoreSingleton<WritableConditionStor
   "GT condition store not initialized.",
 );
 // 单例 set 只在首次生效，之后再 set 会被静默忽略，所以之后只能原地 setLocale。
-const activeConditionStore = new WritableConditionStore({ locale: DEFAULT_LOCALE });
-globalConditionStore.setConditionStore(activeConditionStore);
+globalConditionStore.setConditionStore(new WritableConditionStore({ locale: DEFAULT_LOCALE }));
 
 export function setGlobalLocale(locale: string): void {
-  if (activeConditionStore.getLocale() === locale) return;
-  activeConditionStore.setLocale(locale);
+  // provider 之外没有 React context，组件外 t() 只能读这个全局单例。
+  const store = globalConditionStore.getConditionStore() as WritableConditionStore;
+  if (store.getLocale() === locale) return;
+  store.setLocale(locale);
+  // 某些配置顺序下 setLocale 会解析回默认语言；组件外 t() 只要语言本身，直接写回。
+  if (store.getLocale() !== locale) (store as unknown as { locale: string }).locale = locale;
 }
