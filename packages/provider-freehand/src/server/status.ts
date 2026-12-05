@@ -171,6 +171,26 @@ export const checkFreehandProviderStatus = Effect.fn("FreehandProvider.checkStat
       auth: { status: "unknown" },
       message: versionOutput.stderr.trim() || "Freehand is installed but failed to run.",
     });
+  // A configured OpenAI-compatible endpoint is the sign-in: FreeHand itself needs no
+  // ChatGPT account then, so `freehand status` would otherwise report "not signed in".
+  if (settings.provider !== "") {
+    const endpointReady = settings.apiBase !== "" && settings.apiKeyEnv !== "";
+    return snapshot(settings, checkedAt, {
+      installed: true,
+      version,
+      status: endpointReady ? "ready" : "warning",
+      auth: endpointReady
+        ? {
+            status: "authenticated",
+            type: "api_key",
+            label: `API key from $${settings.apiKeyEnv}`,
+          }
+        : { status: "unauthenticated" },
+      ...(endpointReady
+        ? {}
+        : { message: "Set the API base and the API key variable for this provider." }),
+    });
+  }
   const authProbe = yield* runFreehandCli(settings, ["status"], environment).pipe(
     Effect.timeoutOption(timeout),
     Effect.result,
