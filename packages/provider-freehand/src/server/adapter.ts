@@ -564,7 +564,7 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
         if (options.settings.apiKeyEnv) args.push("--api-key-env", options.settings.apiKeyEnv);
         const model =
           turnInput.modelSelection.model === FREEHAND_DEFAULT_MODEL
-            ? undefined
+            ? options.settings.model || undefined
             : turnInput.modelSelection.model;
         if (model !== undefined) args.push("--model", model);
         const effort = getModelSelectionStringOptionValue(

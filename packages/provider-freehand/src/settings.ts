@@ -46,13 +46,22 @@ export const FreehandSettings = makeProviderSettingsSchema(
         providerSettingsForm: { placeholder: "FREEHAND_API_KEY", clearWhenEmpty: "omit" },
       }),
     ),
+    model: Schema.String.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "Default model",
+        description:
+          "Model id sent when the picker is on Freehand default, e.g. a local server's model.",
+        providerSettingsForm: { placeholder: "gpt-6-astra", clearWhenEmpty: "omit" },
+      }),
+    ),
     customModels: Schema.Array(CustomModelSetting).pipe(
       Schema.withDecodingDefault(Effect.succeed([])),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
   },
   {
-    order: ["binaryPath", "provider", "apiBase", "apiKeyEnv"],
+    order: ["binaryPath", "provider", "apiBase", "apiKeyEnv", "model"],
   },
 );
 export type FreehandSettings = typeof FreehandSettings.Type;
