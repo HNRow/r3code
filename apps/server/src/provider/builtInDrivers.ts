@@ -14,6 +14,7 @@ import type {
   AnyProviderDriver,
   ProviderUsageReaderEnv,
 } from "@t3tools/provider-core/server/driver";
+import { FreehandDriver, type FreehandDriverEnv } from "@t3tools/provider-freehand/server";
 import { KiroDriver, type KiroDriverEnv } from "@t3tools/provider-kiro/server";
 
 export type BuiltInDriversEnv =
@@ -22,6 +23,7 @@ export type BuiltInDriversEnv =
   | ClaudeDriverEnv
   | CodexDriverEnv
   | CursorDriverEnv
+  | FreehandDriverEnv
   | FxDriverEnv
   | KiroDriverEnv
   | OpenCodeDriverEnv
@@ -36,6 +38,7 @@ export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv
   OpenCodeDriver,
   AntigravityDriver,
   KiroDriver,
+  FreehandDriver,
   PiDriver,
   MuseDriver,
   AcpRegistryDriver,
