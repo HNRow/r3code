@@ -82,13 +82,17 @@ it.effect.skipIf(API_BASE === undefined || API_KEY === undefined)(
         runtimePolicy: policy,
       });
       let nativeThreadId: string | null = null;
+      const contextUsages: Array<{ usedTokens: number }> = [];
       const terminalEvents = yield* Queue.unbounded<TerminalEvent>();
       const texts: Array<string> = [];
       yield* runtime.events.pipe(
         Stream.runForEach((event) =>
           Effect.gen(function* () {
-            if (event.type === "provider_thread.updated")
+            if (event.type === "provider_thread.updated") {
               nativeThreadId = event.providerThread.nativeThreadRef?.nativeId ?? nativeThreadId;
+              const usage = event.providerThread.contextUsage;
+              if (usage != null) contextUsages.push(usage);
+            }
             if (event.type === "turn_item.updated" && event.turnItem.type === "assistant_message")
               texts.push(event.turnItem.text);
             if (event.type === "turn.terminal") yield* Queue.offer(terminalEvents, event);
@@ -159,6 +163,8 @@ it.effect.skipIf(API_BASE === undefined || API_KEY === undefined)(
       assert.strictEqual(first.status, "completed");
       assert.match(texts.join(""), /pong/);
       assert.isNotNull(nativeThreadId);
+      // 上下文用量来自会话目录，不是 result 事件。
+      assert.isAbove(contextUsages.at(-1)?.usedTokens ?? 0, 0);
 
       // 第二次 turn 走 --resume <session id>，验证会话续接。
       yield* runtime.startTurn(

@@ -4,8 +4,10 @@ import {
   type OrchestrationV2ProviderSession,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ProviderTurn,
+  type OrchestrationV2ProviderTurnTokenUsage,
   type OrchestrationV2TurnItem,
   type ProviderInstanceId,
+  type ThreadTokenUsageSnapshot,
   type TurnItemId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -15,6 +17,7 @@ import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
@@ -36,7 +39,13 @@ import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { FreehandSettings } from "../settings.ts";
 import { FREEHAND_DEFAULT_MODEL } from "./status.ts";
-import { freehandResultOutcome, parseFreehandEvent, type FreehandEvent } from "./protocol.ts";
+import {
+  freehandResultOutcome,
+  parseFreehandEvent,
+  parseFreehandSessionUsage,
+  type FreehandEvent,
+  type FreehandSessionUsage,
+} from "./protocol.ts";
 
 // Outside Effect: the lint rule wants typed errors for JSON.stringify inside generators.
 const toolInputText = (args: unknown) =>
@@ -179,7 +188,24 @@ interface ActiveTurn {
 
 interface ThreadRecord {
   thread: OrchestrationV2ProviderThread;
+  /** The session directory Freehand reported; its files hold the context counters. */
+  sessionPath?: string;
 }
+
+const contextUsageFromSession = (usage: FreehandSessionUsage): ThreadTokenUsageSnapshot => ({
+  usedTokens: usage.usedTokens,
+  ...(usage.maxTokens !== null ? { maxTokens: usage.maxTokens } : {}),
+  ...(usage.inputTokens !== null
+    ? { totalProcessedTokens: usage.inputTokens, inputTokens: usage.inputTokens }
+    : {}),
+  ...(usage.cachedInputTokens !== null ? { cachedInputTokens: usage.cachedInputTokens } : {}),
+  ...(usage.outputTokens !== null ? { outputTokens: usage.outputTokens } : {}),
+  ...(usage.reasoningOutputTokens !== null
+    ? { reasoningOutputTokens: usage.reasoningOutputTokens }
+    : {}),
+  ...(usage.toolUses !== null ? { toolUses: usage.toolUses } : {}),
+  ...(usage.costUsd !== null ? { cost: { amount: usage.costUsd, currency: "USD" } } : {}),
+});
 
 /**
  * One `freehand -p --json` process per turn. Freehand keeps its own session on disk
@@ -191,6 +217,7 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
 ) {
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const fileSystem = yield* FileSystem.FileSystem;
   const providerHost = yield* ProviderHost.ProviderHost;
 
   const protocolError = (detail: string, payload?: unknown) =>
@@ -269,11 +296,23 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
       const emitItem = (item: OrchestrationV2TurnItem) =>
         emit({ type: "turn_item.updated", driver: FREEHAND_PROVIDER, turnItem: item });
 
+      // `--json` 事件不带上下文用量；Freehand 把计数器写在会话目录里，turn 结束时读一次。
+      const readSessionUsage = Effect.fnUntraced(function* (turn: ActiveTurn) {
+        const sessionPath = threads.get(turn.input.providerThread.id)?.sessionPath;
+        if (sessionPath === undefined) return null;
+        const read = (path: string) =>
+          fileSystem.readFileString(path).pipe(Effect.orElseSucceed(() => ""));
+        const metaText = yield* read(`${sessionPath}/.state/meta.json`);
+        const configText = yield* read(`${sessionPath}/config.json`);
+        return parseFreehandSessionUsage(metaText, configText);
+      });
+
       const finishTurn = Effect.fnUntraced(function* (
         turn: ActiveTurn,
         outcome: "completed" | "interrupted" | "failed" | "usage_limit",
         summary: string | undefined,
         usage?: Extract<FreehandEvent, { type: "result" }>["usage"],
+        sessionUsage: FreehandSessionUsage | null = null,
       ) {
         if (turn.finished) return;
         turn.finished = true;
@@ -343,6 +382,36 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
             streaming: false,
           });
         }
+        const updatedAtIso = DateTime.formatIso(completedAt);
+        // 会话文件里的 last_context_tokens 才是"上下文已用"；result.usage 是整场累计。
+        const turnUsage: OrchestrationV2ProviderTurnTokenUsage | undefined =
+          sessionUsage !== null
+            ? {
+                usedTokens: sessionUsage.usedTokens,
+                ...(sessionUsage.maxTokens !== null ? { maxTokens: sessionUsage.maxTokens } : {}),
+                ...(sessionUsage.inputTokens !== null
+                  ? { inputTokens: sessionUsage.inputTokens }
+                  : {}),
+                ...(sessionUsage.cachedInputTokens !== null
+                  ? { cachedInputTokens: sessionUsage.cachedInputTokens }
+                  : {}),
+                ...(sessionUsage.outputTokens !== null
+                  ? { outputTokens: sessionUsage.outputTokens }
+                  : {}),
+                ...(sessionUsage.reasoningOutputTokens !== null
+                  ? { reasoningOutputTokens: sessionUsage.reasoningOutputTokens }
+                  : {}),
+                updatedAt: updatedAtIso,
+              }
+            : usage
+              ? {
+                  usedTokens: usage.input_tokens ?? 0,
+                  inputTokens: usage.input_tokens ?? undefined,
+                  cachedInputTokens: usage.cached_tokens ?? undefined,
+                  outputTokens: usage.output_tokens ?? undefined,
+                  updatedAt: updatedAtIso,
+                }
+              : undefined;
         turn.providerTurn = {
           ...turn.providerTurn,
           status:
@@ -352,17 +421,7 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
                 ? "interrupted"
                 : "failed",
           completedAt,
-          ...(usage
-            ? {
-                tokenUsage: {
-                  usedTokens: usage.input_tokens ?? 0,
-                  inputTokens: usage.input_tokens ?? undefined,
-                  cachedInputTokens: usage.cached_tokens ?? undefined,
-                  outputTokens: usage.output_tokens ?? undefined,
-                  updatedAt: DateTime.formatIso(completedAt),
-                },
-              }
-            : {}),
+          ...(turnUsage ? { tokenUsage: turnUsage } : {}),
         };
         yield* emit({
           type: "provider_turn.updated",
@@ -370,7 +429,11 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
           threadId: turn.input.threadId,
           providerTurn: turn.providerTurn,
         });
-        yield* publishThread({ id: turn.input.providerThread.id, status: "idle" });
+        yield* publishThread({
+          id: turn.input.providerThread.id,
+          status: "idle",
+          ...(sessionUsage !== null ? { contextUsage: contextUsageFromSession(sessionUsage) } : {}),
+        });
         yield* updateSession("ready");
         if (outcome === "completed" || outcome === "interrupted") {
           yield* emit({
@@ -472,6 +535,8 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
       const handleEvent = Effect.fnUntraced(function* (turn: ActiveTurn, event: FreehandEvent) {
         switch (event.type) {
           case "session": {
+            const record = threads.get(turn.input.providerThread.id);
+            if (record !== undefined) record.sessionPath = event.path;
             yield* publishThread({
               id: turn.input.providerThread.id,
               nativeThreadRef: nativeRef(event.id),
@@ -556,6 +621,7 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
               freehandResultOutcome(event.status),
               event.summary ?? undefined,
               event.usage,
+              yield* readSessionUsage(turn),
             );
             return;
           }
@@ -613,6 +679,8 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
               Exit.isFailure(exit)
                 ? "Freehand exited before reporting a result."
                 : "Freehand ended without a result line.",
+              undefined,
+              yield* readSessionUsage(turn),
             );
           }),
         );
@@ -760,6 +828,7 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
 
 export type FreehandAdapterV2DriverEnv =
   | ChildProcessSpawner.ChildProcessSpawner
+  | FileSystem.FileSystem
   | IdAllocator.IdAllocatorV2
   | ProviderHost.ProviderHost;
 

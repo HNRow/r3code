@@ -85,6 +85,80 @@ export const FreehandEvent = Schema.Union([
 ]);
 export type FreehandEvent = typeof FreehandEvent.Type;
 
+/** `.state/meta.json`: counters Freehand saves after every turn. */
+const SessionMetaFile = Schema.Struct({
+  last_context_tokens: Schema.optional(Schema.NullOr(Schema.Finite)),
+  input_tokens: Schema.optional(Schema.NullOr(Schema.Finite)),
+  cached_tokens: Schema.optional(Schema.NullOr(Schema.Finite)),
+  output_tokens: Schema.optional(Schema.NullOr(Schema.Finite)),
+  reasoning_tokens: Schema.optional(Schema.NullOr(Schema.Finite)),
+  tool_calls: Schema.optional(Schema.NullOr(Schema.Finite)),
+  cost_usd: Schema.optional(Schema.NullOr(Schema.Finite)),
+  cost_known: Schema.optional(Schema.Boolean),
+});
+
+/** `config.json`: the session's frozen model configuration. */
+const SessionConfigFile = Schema.Struct({
+  context_window: Schema.optional(Schema.NullOr(Schema.Finite)),
+});
+
+const decodeMetaFile = Schema.decodeUnknownOption(SessionMetaFile);
+const decodeConfigFile = Schema.decodeUnknownOption(SessionConfigFile);
+
+const tokenCount = (value: number | null | undefined) =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.trunc(value) : null;
+
+/** What the session's own files know about context use; the CLI's JSON events do not carry it. */
+export interface FreehandSessionUsage {
+  readonly usedTokens: number;
+  readonly maxTokens: number | null;
+  readonly inputTokens: number | null;
+  readonly cachedInputTokens: number | null;
+  readonly outputTokens: number | null;
+  readonly reasoningOutputTokens: number | null;
+  readonly toolUses: number | null;
+  readonly costUsd: number | null;
+}
+
+export const parseFreehandSessionUsage = (
+  metaText: string,
+  configText: string,
+): FreehandSessionUsage | null => {
+  let meta: typeof SessionMetaFile.Type;
+  try {
+    const decoded = decodeMetaFile(JSON.parse(metaText) as unknown);
+    if (Option.isNone(decoded)) return null;
+    meta = decoded.value;
+  } catch {
+    return null;
+  }
+  const usedTokens = tokenCount(meta.last_context_tokens);
+  if (usedTokens === null) return null;
+  let window: number | null = null;
+  try {
+    const decoded = decodeConfigFile(JSON.parse(configText) as unknown);
+    if (Option.isSome(decoded)) window = tokenCount(decoded.value.context_window);
+  } catch {
+    // 会话 config 缺失时仍显示已用 token。
+  }
+  const cost = meta.cost_usd;
+  return {
+    usedTokens,
+    maxTokens: window !== null && window > 0 ? window : null,
+    inputTokens: tokenCount(meta.input_tokens),
+    cachedInputTokens: tokenCount(meta.cached_tokens),
+    outputTokens: tokenCount(meta.output_tokens),
+    reasoningOutputTokens: tokenCount(meta.reasoning_tokens),
+    toolUses: tokenCount(meta.tool_calls),
+    costUsd:
+      meta.cost_known === false
+        ? null
+        : typeof cost === "number" && Number.isFinite(cost) && cost >= 0
+          ? cost
+          : null,
+  };
+};
+
 const decodeEvent = Schema.decodeUnknownOption(FreehandEvent);
 
 /** Malformed or future lines are skipped: the protocol only promises what `JSON_SCHEMA` names. */
