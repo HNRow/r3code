@@ -45,10 +45,10 @@ export function AboutScreen() {
         footer={
           isAndroid
             ? m(
-                msg`${{ product: "T3 Code" }} for Android, built on NitroUI. It shares ${{ package: "@t3tools/client-runtime" }} with the other clients.`,
+                msg`${{ product: "R3 Code" }} for Android, built on NitroUI. It shares ${{ package: "@t3tools/client-runtime" }} with the other clients.`,
               )
             : m(
-                msg`${{ product: "T3 Code" }} for iOS, built on NitroUI. It shares ${{ package: "@t3tools/client-runtime" }} with the other clients.`,
+                msg`${{ product: "R3 Code" }} for iOS, built on NitroUI. It shares ${{ package: "@t3tools/client-runtime" }} with the other clients.`,
               )
         }
       >
@@ -61,7 +61,7 @@ export function AboutScreen() {
           icon="atom"
           title={m(msg("Renderer"))}
           // oxlint-disable-next-line t3code/no-untranslated-copy -- framework name and version
-          detail="Nitro UI 0.3.0"
+          detail="Nitro UI 0.4.0"
         />
         <GroupedRow
           icon="cpu"
@@ -104,7 +104,7 @@ export function AboutScreen() {
               detail={
                 presentation.serverConfig === null
                   ? m(msg("Not connected"))
-                  : `T3 Code ${presentation.serverConfig.environment.serverVersion}`
+                  : `R3 Code ${presentation.serverConfig.environment.serverVersion}`
               }
             />
           ))}
@@ -272,7 +272,12 @@ export function LicensesScreen() {
                     <Text fontSize={16} color={theme.foreground} numberOfLines={2}>
                       {entry.name}
                     </Text>
-                    <Text fontSize={13} color={theme.secondary} numberOfLines={1}>
+                    <Text
+                      fontSize={13}
+                      color={theme.secondary}
+                      numberOfLines={1}
+                      iosRenderer="core-text"
+                    >
                       {`${m(entry.version)} · ${entry.license}`}
                     </Text>
                   </View>
