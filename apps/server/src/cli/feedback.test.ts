@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- 该测试早于 Story 测试框架，继续使用现有 mock。
 import * as NodeSqlite from "node:sqlite";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -25,6 +26,7 @@ import {
   persistServerRuntimeState,
 } from "../serverRuntimeState.ts";
 import { feedbackCommand } from "./feedback.ts";
+import { ThreadToolSessionConnector } from "./thread.ts";
 
 vi.mock("../auth/EnvironmentAuth.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../auth/EnvironmentAuth.ts")>();
@@ -51,11 +53,12 @@ const listedPaths = (command: Command.Command.Any, path: string): ReadonlyArray<
   ),
 ];
 
-it("feedback subjects name every listed t3 command", () => {
-  expect([...T3_CLI_COMMANDS].sort()).toEqual(
-    [...listedPaths(makeCli({ cloudEnabled: true }), "t3")].sort(),
-  );
-});
+it.effect("feedback subjects name every listed t3 command", () =>
+  Effect.gen(function* () {
+    const cli = yield* makeCli({ cloudEnabled: true });
+    expect([...T3_CLI_COMMANDS].sort()).toEqual([...listedPaths(cli, "t3")].sort());
+  }),
+);
 
 const hidden = (tool: string) =>
   new McpBridge.AcpMcpBridgeError({
@@ -64,14 +67,24 @@ const hidden = (tool: string) =>
   });
 
 /** Runs a failing command: stderr gets exactly one line, and the runtime logs nothing more. */
-const expectOneLine = (args: ReadonlyArray<string>, baseDir: string, stderr: string) =>
+const expectOneLine = (
+  args: ReadonlyArray<string>,
+  baseDir: string,
+  stderr: string,
+  call?: McpBridge.McpToolSession["call"],
+) =>
   Effect.gen(function* () {
     const before = (yield* TestConsole.errorLines).length;
     const error = yield* Command.runWith(feedbackCommand, { version: "0.0.0" })([
       ...args,
       "--base-dir",
       baseDir,
-    ]).pipe(Effect.flip);
+    ]).pipe(
+      Effect.provideService(ThreadToolSessionConnector, () =>
+        Effect.succeed({ call: call ?? (() => Effect.die("no call expected")) }),
+      ),
+      Effect.flip,
+    );
     const lines = (yield* TestConsole.errorLines).slice(before);
     expect(lines, args.join(" ")).toHaveLength(1);
     expect(String(lines[0]), args.join(" ")).toContain(stderr);
@@ -86,6 +99,11 @@ it.effect("points to Labs only when the server hides the feedback tool", () =>
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-feedback-cli-" });
+    yield* fs.makeDirectory(path.join(baseDir, "userdata"), { recursive: true });
+    yield* fs.writeFileString(
+      path.join(baseDir, "userdata", "settings.json"),
+      JSON.stringify({ agentFeedback: { mode: "off" } }),
+    );
     const runtimeStatePath = path.join(baseDir, "userdata", "server-runtime.json");
     const runtimeState = yield* makePersistedServerRuntimeState({
       config: { host: "127.0.0.1", devUrl: undefined },
@@ -121,11 +139,7 @@ it.effect("points to Labs only when the server hides the feedback tool", () =>
       yield* running === false
         ? fs.remove(runtimeStatePath, { force: true })
         : persistServerRuntimeState({ path: runtimeStatePath, state: runtimeState });
-      using _session = vi
-        .spyOn(McpBridge, "mcpToolSession")
-        .mockReturnValue(Effect.succeed({ call: call ?? (() => Effect.die("no call expected")) }));
-
-      yield* expectOneLine(args, baseDir, stderr);
+      yield* expectOneLine(args, baseDir, stderr, call);
     }
     // Off is read from the settings file alone: listing opened no database, so none exists.
     const dbPath = path.join(baseDir, "userdata", "statev2.sqlite");
@@ -146,14 +160,14 @@ it.effect("points to Labs only when the server hides the feedback tool", () =>
         Effect.map((lines) => JSON.parse(String(lines.at(-1)))),
       );
 
-    // A file the server rejects reads as the defaults, so Off, as the server would read it.
+    // A file the server rejects reads as the defaults (on-request), so an empty list.
     const rejected = yield* fs.makeTempDirectoryScoped({ prefix: "t3-feedback-cli-" });
     yield* fs.makeDirectory(path.join(rejected, "userdata"), { recursive: true });
     yield* fs.writeFileString(
       path.join(rejected, "userdata", "settings.json"),
       '{"agentFeedback":{"mode":"auto"},"providers":1}',
     );
-    yield* expectOneLine(["list"], rejected, FEEDBACK_OFF_MESSAGE);
+    expect(yield* listJson(rejected)).toEqual([]);
 
     // On, a damaged database is one line too.
     const damaged = yield* fs.makeTempDirectoryScoped({ prefix: "t3-feedback-cli-" });

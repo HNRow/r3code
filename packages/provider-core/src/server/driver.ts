@@ -7,9 +7,9 @@ import type {
   AcpRegistrySetProviderInput,
   ProviderDriverKind,
   ResolvedProviderInstanceEnvironment,
+  ProviderInstanceId,
   PluginInventoryEntry,
   PluginScope,
-  ProviderInstanceId,
   ProviderRuntimeModeLimit,
   ServerProvider,
   ServerProviderWorkspaceSnapshot,
@@ -119,6 +119,8 @@ export interface ProviderInstance {
   };
   /** Absent for providers whose plugins R3 cannot manage. */
   readonly pluginManagement?: ProviderPluginManagement;
+  /** `snapshotForCwd` can return `workspaceModels`. Without it, model lookups skip the scan. */
+  readonly listsWorkspaceModels?: boolean;
   /**
    * Modes this instance offers that cannot run in `cwd`. Must stay cheap: clients ask whenever a
    * mode picker opens, so read configuration and never start the provider.
@@ -140,9 +142,13 @@ export interface ProviderInstance {
   readonly consumeResetCredit?: (
     creditId: string | undefined,
   ) => Effect.Effect<ProviderConsumeResetCreditOutcome, ProviderDriverError>;
-  readonly orchestrationAdapter: ProviderAdapter.ProviderAdapterV2["Service"];
+  readonly orchestrationAdapter: ProviderAdapter.ProviderAdapter["Service"];
   readonly textGeneration: ProviderTextGeneration;
+  /** Its text generation can investigate a checkout read-only, which review guides need. */
+  readonly investigatesCheckout?: boolean;
   readonly auth?: ProviderAuthController;
+  /** When the login's allowance is narrower than the session credential binding. */
+  readonly usageLimitKey?: string;
   readonly acpSessionManagement?: {
     readonly listSessions: (input: {
       readonly cwd: string;

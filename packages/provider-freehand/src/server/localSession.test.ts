@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { ProviderDriverKind } from "@t3tools/contracts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   MessageId,
@@ -26,10 +27,8 @@ import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
 import { FreehandSettings } from "../settings.ts";
 import { makeFreehandAdapterV2 } from "./adapter.ts";
 
-const testLayer = Layer.mergeAll(
-  NodeServices.layer,
-  IdAllocator.layer,
-  TestProviderHost.layer().pipe(Layer.provide(NodeServices.layer)),
+const testLayer = Layer.mergeAll(IdAllocator.layer, TestProviderHost.layer()).pipe(
+  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
 
 // 本地 OpenAI 兼容端点；未设置时跳过，CI 不依赖模型服务器。
@@ -38,7 +37,7 @@ const API_KEY = process.env.FREEHAND_TEST_API_KEY;
 const MODEL = process.env.FREEHAND_TEST_MODEL ?? "deepseek-v4.1-flash";
 
 const decodeFreehandSettings = Schema.decodeSync(FreehandSettings);
-type TerminalEvent = Extract<ProviderAdapter.ProviderAdapterV2Event, { type: "turn.terminal" }>;
+type TerminalEvent = Extract<ProviderAdapter.ProviderAdapterEvent, { type: "turn.terminal" }>;
 
 it.effect.skipIf(API_BASE === undefined || API_KEY === undefined)(
   "runs one real turn against an OpenAI-compatible endpoint",
@@ -56,7 +55,7 @@ it.effect.skipIf(API_BASE === undefined || API_KEY === undefined)(
         settings,
         environment: { ...process.env, FREEHAND_TEST_KEY: API_KEY },
       });
-      const policy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+      const policy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
         runtimeMode: "full-access",
         interactionMode: "default",
         cwd: process.cwd(),

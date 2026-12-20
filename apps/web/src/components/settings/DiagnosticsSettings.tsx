@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m as resolveMessage } from "~/i18n/messages";
+
 import { ProcessSignalActions } from "./ProcessSignalActions";
 import { resolveUsageAccess } from "@t3tools/client-runtime/state/usage-access";
 import { environmentSession } from "../../state/session";
@@ -258,7 +258,7 @@ function ProcessNameCell({
   onToggle: (pid: number) => void;
 }) {
   const gt = useGT();
-  const name = formatProcessName(process.command);
+  const name = formatProcessName(process);
   const hasChildren = process.childPids.length > 0;
 
   return (
@@ -454,7 +454,7 @@ function ResourceHistoryProcessNameCell({
   visualDepth: number;
 }) {
   const gt = useGT();
-  const name = formatShortProcessName(process.command);
+  const name = formatShortProcessName(process);
 
   return (
     <div
@@ -831,7 +831,7 @@ function DiagnosticsSettingsBody() {
         const error = squashAtomCommandFailure(result);
         setOpenLogsDirectoryError(
           error instanceof Error
-            ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+            ? (thrownErrorMessage(error, m) ?? error.message)
             : gt`Unable to open logs folder.`,
         );
       }
@@ -883,7 +883,7 @@ function DiagnosticsSettingsBody() {
           title: gt`Could not confirm signal`,
           description:
             error instanceof Error
-              ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+              ? (thrownErrorMessage(error, m) ?? error.message)
               : gt`Failed to send ${{ signal }}.`,
         });
         return;
@@ -913,7 +913,7 @@ function DiagnosticsSettingsBody() {
           title: gt`Could not send ${{ signal }}`,
           description:
             error instanceof Error
-              ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+              ? (thrownErrorMessage(error, m) ?? error.message)
               : gt`Failed to send ${{ signal }}.`,
         });
       }

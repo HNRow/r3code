@@ -40,7 +40,7 @@ const ClaudeListedPluginSchema = Schema.Struct({
 });
 const ClaudeListedPluginsSchema = Schema.Array(ClaudeListedPluginSchema);
 
-type RawListedPlugin = Schema.Schema.Type<typeof ClaudeListedPluginSchema>;
+type RawListedPlugin = typeof ClaudeListedPluginSchema.Type;
 
 const parseListed = Schema.decodeUnknownSync(ClaudeListedPluginsSchema);
 

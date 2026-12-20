@@ -1,6 +1,20 @@
 {
-  "ace9983311ead2f6": "R3 Code failed to start",
   "eb7a98801da6a8d7": "This T3 home is unavailable",
+  "a296e790f9a214aa": ["Switch to ", ["requestedApp"], "?"],
+  "0ce4afa127b42905": [
+    "Switching will close ",
+    ["runningApp"],
+    ". Commands in local terminals will stop, and running agents may be interrupted."
+  ],
+  "ca6445ddae9080f7": ["Switch to ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["Can't switch to ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Check that the app is still installed and you have permission to open it.",
+  "bc6141a0927f0417": [
+    ["runningApp"],
+    " will close after this message. Open ",
+    ["requestedApp"],
+    " yourself to continue."
+  ],
   "64e0499bb84f2dbc": "Enter the root URL of a running T3 Code development server on this device, your LAN or your tailnet.",
   "be9c862bf6362cf6": "Enter the full path to a build folder containing index.html.",
   "2fcf62b16083c240": "Could not save the frontend preference",
@@ -8,73 +22,41 @@
   "0d4569fb5cff90e0": "Checking for a newer version…",
   "be924a534cb8ecc5": ["Version ", ["version"], " is available. It can contain a fix."],
   "72dea87608e4858d": ["Update to ", ["version"]],
-  "6fbe5e2fa7eb4f64": [
-    "Downloading ",
-    ["version"],
-    ". R3 Code restarts when the download is done."
-  ],
-  "06625435599f8ba5": [
-    "Downloading ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). R3 Code restarts when the download is done."
-  ],
-  "bf2b26aeee1552f1": [
-    "Version ",
-    ["version"],
-    " started correctly on this computer. Download it and install it to go back."
-  ],
-  "518893f91e445430": ["Download ", ["version"]],
-  "60372d4553a730fd": "Get a different version from the releases page.",
+  "6c20f0e321c37953": ["Downloading ", ["version"], "."],
+  "c94fd55a1205c79a": ["Downloading ", ["version"], " (", ["percent"], "%)."],
+  "542df728e6d87def": "Check the releases page for updates.",
   "c53bda742e62e95f": "Open releases",
-  "73a7ba2aeef961f0": "Your organization's managed policy stopped R3 Code from starting. Send the details below to your IT administrator.",
-  "d2213cb85bb73a8e": "R3 Code could not start",
+  "1b72f23fba113a64": "This version of T3 Code does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
   "2a1bb6d6e945a5e9": "Copy details",
   "36376190a4b2e0fa": "Quit",
   "8ac85f6f6b935f15": "The server wrote no output.",
-  "f4b9c2ba0572c3d7": [
-    "Version ",
-    ["version"],
-    ". R3 Code tries again in the background. Logs: ",
-    ["logDir"]
-  ],
+  "4b99117c06a10209": ["Version ", ["version"], ". Logs: ", ["logDir"]],
   "4f12f349194f1c68": "WSL backend is still unavailable",
-  "65a99502e37f687b": "R3 Code will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
-  "3ab7cca565f4d0e0": "Falling back to the Windows backend so R3 Code can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "e42acb7572438b72": "Another R3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen R3 Code. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "9f701f4bd27fd8a6": [
+  "f0c0472d40ded9c8": [
+    "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `",
+    ["flag"],
+    "` to each command. Then reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "c5217c3fb7415aeb": [
     "The R3 Code background service is using this T3 home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen R3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `",
+    ["command"],
+    "` and reopen R3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "91e57b2861db14d9": [
+  "7c39be71ed16491e": [
     "The R3 Code background service is using this T3 home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen R3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
-  "d7ea6d4189e43218": [
-    "Another R3 Code server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). If a R3 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen R3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
-  "fb87f36253d86669": [
-    "Another R3 Code server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). If a R3 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen R3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `",
+    ["command"],
+    "` and reopen R3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "8d0e24a49eef1cd1": "Check the dev server, then try again.",
   "84da4a267b180590": "Build the web app into this folder. The window reloads when index.html appears.",
@@ -85,8 +67,6 @@
   "bec9cd92b8557fb9": "Set up Accessibility",
   "b4083a48aa3b4572": "Set up Full Disk Access",
   "399c67c8d01fcfa7": "Close permission helper",
-  "2e2d5a0ef3a1747b": "↑ Drag R3 Code into the list above",
-  "04df846e7c6bfaea": "Drag R3 Code to System Settings, or click to reveal in Finder",
   "8930286b4c6e67d8": "No trusted authority issued this certificate.",
   "fafa28a9a0c86ad8": "This certificate is not for this address.",
   "534feb3050ddeb82": "This certificate has expired or is not valid yet.",
@@ -108,7 +88,6 @@
   "b6885e2f5a4dda1a": ["Fingerprint: ", ["fingerprint"]],
   "adb80c5e0028772a": "Trust it only if you know this certificate belongs to the site. Clearing this browser profile's cookies forgets it.",
   "08b5d738539b7463": ["Could not trust the certificate for ", ["host"]],
-  "ada438d3b164b13f": "R3 Code could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
   "68efd8afc5acda41": "Allow",
   "b99b41c2bbd45a69": "Block",
   "50f30c68d9047924": [["origin"], " wants to know your location"],
@@ -122,19 +101,14 @@
   "5fc83e63e028cfed": "Browser preview",
   "9a977b37cce7d9ea": "Unnamed passkey",
   "8cfcc2b2943aae3e": "Choose a passkey",
+  "1cf3eda3c00343a1": "If you extracted an AppImage, point your shortcut to the original AppImage or install the .deb on Ubuntu or Debian. If you used a package manager, update through it.",
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Stable",
   "401d077e95c45668": "You're up to date!",
-  "0026aa86cdd4e7a9": ["R3 Code ", ["version"], " is currently the newest version available."],
   "bc180ba81f137d59": "Update available",
-  "5e57e697e4b670f0": "A new version of R3 Code is available.",
-  "875fecd8b1be304e": ["R3 Code ", ["version"], " is available."],
-  "b7b3487013e7f007": ["You're running R3 Code ", ["version"], "."],
   "716c7a6c7bba40ad": "Download",
   "e821adbeb7085e2f": "Later",
   "6b1b0f96f8c91702": "Update downloading",
-  "9f647e78837ec5b3": "A new version of R3 Code is already downloading.",
-  "bcabab81a8c90e43": ["R3 Code ", ["version"], " is already downloading."],
   "e53efea34895f488": "Update ready",
   "5d93fb07ae28d7ac": "A new version of R3 Code is ready to install.",
   "dd92d075e5befe61": ["R3 Code ", ["version"], " is ready to install."],
@@ -217,5 +191,45 @@
   "699e785bd8e7ccee": "Copy Email Address",
   "7b82ecc522028dbb": "Copy Image",
   "a99041bf11de0677": "Desktop config",
-  "4188ef53a7b02ef1": "Images"
+  "4188ef53a7b02ef1": "Images",
+  "c38ec1ad5100c82e": "Manual update required",
+  "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
+  "9836bb67559ddebc": "Open downloads",
+  "ace9983311ead2f6": "R3 Code failed to start",
+  "73a7ba2aeef961f0": "Your organization's managed policy stopped R3 Code from starting. Send the details below to your IT administrator.",
+  "d2213cb85bb73a8e": "R3 Code could not start",
+  "f4b9c2ba0572c3d7": [
+    "Version ",
+    ["version"],
+    ". R3 Code tries again in the background. Logs: ",
+    ["logDir"]
+  ],
+  "65a99502e37f687b": "R3 Code will use the Windows backend for this launch and retry WSL the next time the app starts.",
+  "3ab7cca565f4d0e0": "Falling back to the Windows backend so R3 Code can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
+  "e42acb7572438b72": "Another R3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen R3 Code. You can also set a separate T3CODE_HOME and pair with the running server.",
+  "d7ea6d4189e43218": [
+    "Another R3 Code server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    ", version ",
+    ["version"],
+    "). If a R3 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen R3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "fb87f36253d86669": [
+    "Another R3 Code server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). If a R3 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen R3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "2e2d5a0ef3a1747b": "↑ Drag R3 Code into the list above",
+  "04df846e7c6bfaea": "Drag R3 Code to System Settings, or click to reveal in Finder",
+  "ada438d3b164b13f": "R3 Code could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
+  "0026aa86cdd4e7a9": ["R3 Code ", ["version"], " is currently the newest version available."],
+  "5e57e697e4b670f0": "A new version of R3 Code is available.",
+  "875fecd8b1be304e": ["R3 Code ", ["version"], " is available."],
+  "b7b3487013e7f007": ["You're running R3 Code ", ["version"], "."],
+  "9f647e78837ec5b3": "A new version of R3 Code is already downloading.",
+  "bcabab81a8c90e43": ["R3 Code ", ["version"], " is already downloading."]
 }

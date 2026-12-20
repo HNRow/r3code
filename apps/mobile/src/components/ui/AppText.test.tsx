@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- 该测试早于 Story 测试框架，继续使用现有 mock。
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";

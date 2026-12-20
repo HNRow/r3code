@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- 该测试早于 Story 测试框架，继续使用现有 mock。
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -29,6 +30,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as KnownWorkspaces from "../workspace/KnownWorkspaces.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
@@ -418,6 +420,7 @@ describe("SkillInventoryService", () => {
             Layer.provideMerge(
               ServerConfig.layerTest(process.cwd(), { prefix: "skill-inventory-strict-" }),
             ),
+            Layer.provideMerge(ServerSettings.layerTest()),
             Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
           ),
         );

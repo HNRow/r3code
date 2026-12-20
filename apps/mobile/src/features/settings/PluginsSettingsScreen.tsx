@@ -96,14 +96,14 @@ export function PluginsSettingsScreen() {
           : {
               targetKey,
               inventory: null,
-              error: formatEnvironmentQueryError(result.cause),
+              error: formatEnvironmentQueryError(result.cause, m),
             },
       );
     });
     return () => {
       active = false;
     };
-  }, [registry, environmentId, cwd, targetKey]);
+  }, [registry, environmentId, cwd, targetKey, m]);
 
   const refresh = () => setRefreshIndex((value) => value + 1);
   const inventory = request.targetKey === targetKey ? request.inventory : null;
@@ -127,7 +127,7 @@ export function PluginsSettingsScreen() {
       setRequest({
         targetKey: targetKey ?? "",
         inventory: null,
-        error: formatEnvironmentQueryError(result.cause),
+        error: formatEnvironmentQueryError(result.cause, m),
       });
       refresh();
       return;

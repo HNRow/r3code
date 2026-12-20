@@ -219,13 +219,13 @@ export function PluginsSettings() {
       setRequest(
         result._tag === "Success"
           ? { targetKey, inventory: result.value, error: null }
-          : { targetKey, inventory: null, error: formatEnvironmentQueryError(result.cause) },
+          : { targetKey, inventory: null, error: formatEnvironmentQueryError(result.cause, m) },
       );
     });
     return () => {
       active = false;
     };
-  }, [registry, environmentId, cwd, targetKey]);
+  }, [registry, environmentId, cwd, targetKey, m]);
 
   const refresh = () => setRefreshIndex((value) => value + 1);
   const inventory = request.targetKey === targetKey ? request.inventory : null;
@@ -247,7 +247,7 @@ export function PluginsSettings() {
     );
     setBusy(false);
     if (result._tag === "Failure") {
-      setMutationError(formatEnvironmentQueryError(result.cause));
+      setMutationError(formatEnvironmentQueryError(result.cause, m));
       // 冲突说明别人刚改过同一目录，直接重拉清单。
       refresh();
       return;

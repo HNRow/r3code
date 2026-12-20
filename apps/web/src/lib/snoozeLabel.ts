@@ -1,4 +1,5 @@
-import { msg, t } from "gt-react";
+import { msg } from "gt-react";
+import { t } from "../i18n/gt";
 
 // Snooze presets are assembled from these parts in client-runtime, so the catalog needs them.
 void [

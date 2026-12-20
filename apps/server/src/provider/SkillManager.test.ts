@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- 该测试早于 Story 测试框架，继续使用现有 mock。
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -2214,7 +2215,7 @@ it.layer(NodeServices.layer)("SkillManager skill validation", (it) => {
       const fixture = yield* makeFixture();
       yield* fs.writeFileString(
         path.join(fixture.sourceFolder, "SKILL.md"),
-        "---\nname: [unclosed\n---\n",
+        '---\nname: "unclosed\n---\n',
       );
       const initial = yield* fixture.inventory();
 
@@ -2252,7 +2253,7 @@ it.layer(NodeServices.layer)("SkillManager skill validation", (it) => {
         const fixture = yield* makeSyncFixture();
         yield* writeSkill(
           path.join(fixture.sourceConfigDir, "skills", "review"),
-          "---\nname: [unclosed\n---\n",
+          '---\nname: "unclosed\n---\n',
         );
         const destination = path.join(fixture.targetConfigDir, "skills", "review");
         yield* writeSkill(destination, "# Existing\n");

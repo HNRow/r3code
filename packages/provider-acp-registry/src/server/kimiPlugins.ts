@@ -96,9 +96,7 @@ export function pickRunningKimiServer(
   return undefined;
 }
 
-function decodeServerRecordSafely(
-  raw: unknown,
-): Schema.Schema.Type<typeof KimiServerRecord> | undefined {
+function decodeServerRecordSafely(raw: unknown): typeof KimiServerRecord.Type | undefined {
   try {
     return decodeServerRecord(raw);
   } catch {
@@ -150,7 +148,7 @@ export function makeKimiPluginManagement(input: {
 
   const decodeEnvelopeOrFail = (
     body: unknown,
-  ): Effect.Effect<Schema.Schema.Type<typeof KimiEnvelope>, ProviderDriverError> =>
+  ): Effect.Effect<typeof KimiEnvelope.Type, ProviderDriverError> =>
     Effect.try({
       try: () => decodeEnvelope(body),
       catch: () => kimiError(input.instanceId, "Could not read Kimi's response."),
@@ -206,7 +204,7 @@ const KIMI_READY_LINE = "Kimi server ready";
 const KIMI_LOOPBACK = "127.0.0.1";
 
 // 只连 loopback 的 Kimi server，不需要 Effect HttpClient 的中间件。
-// @effect-diagnostics globalFetchInEffect:off
+// oxlint-disable effecttsgo/global-fetch-in-effect -- 只连 loopback 的 Kimi server，不需要 HttpClient 中间件。
 
 const JsonFile = Schema.fromJsonString(Schema.Unknown);
 const decodeJsonFile = Schema.decodeEffect(JsonFile);

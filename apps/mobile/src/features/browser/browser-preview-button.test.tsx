@@ -1,3 +1,4 @@
+// oxlint-disable t3code/no-mock-soup-in-tests -- 该测试早于 Story 测试框架，继续使用现有 mock。
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { initializeGT } from "gt-react-native/testing";
@@ -21,7 +22,7 @@ vi.mock("../../components/ui/AppText", () => ({
 
 // The testing entry renders this catalog with no provider and no native module.
 beforeAll(() => initializeGT({ defaultLocale: "en", locale: "ru", translations: { ru } }));
-afterAll(() => initializeGT());
+afterAll(() => initializeGT({ defaultLocale: "en" }));
 
 // Russian puts 21 in the plural category of 1, so the pill picks its wording from the count itself.
 it.each([

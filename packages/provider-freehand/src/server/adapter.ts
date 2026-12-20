@@ -20,7 +20,6 @@ import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { ChildProcess } from "effect/process";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -63,7 +62,6 @@ const apiKeyEnvironment = (apiKeyEnv: string, base: NodeJS.ProcessEnv) => {
 };
 
 export const FREEHAND_PROVIDER = ProviderDriverKind.make("freehand");
-const DEFAULT_FREEHAND_SETTINGS = Schema.decodeSync(FreehandSettings)({});
 
 const FreehandProviderCapabilitiesV2 = {
   // Freehand asks nothing and enforces no approval mode; R3's own policy stays client-side.
@@ -174,7 +172,7 @@ interface ToolRow {
 }
 
 interface ActiveTurn {
-  readonly input: ProviderAdapter.ProviderAdapterV2TurnInput;
+  readonly input: ProviderAdapter.ProviderAdapterTurnInput;
   providerTurn: OrchestrationV2ProviderTurn;
   readonly answerNativeId: string;
   text: string;
@@ -232,7 +230,7 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
     strength: "strong" as const,
   });
 
-  return ProviderAdapter.ProviderAdapterV2.of({
+  return ProviderAdapter.ProviderAdapter.of({
     instanceId: options.instanceId,
     driver: FREEHAND_PROVIDER,
     getCapabilities: Effect.fn("FreehandAdapter.getCapabilities")(function () {
@@ -242,7 +240,7 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
       return Effect.succeed(turnScopedSelectionTransition());
     }),
     openSession: Effect.fn("FreehandAdapter.openSession")(function* (
-      input: ProviderAdapter.ProviderAdapterV2OpenSessionInput,
+      input: ProviderAdapter.ProviderAdapterOpenSessionInput,
     ) {
       if (!options.settings.enabled) return yield* protocolError("Freehand is disabled");
       const sessionScope = yield* Effect.scope;
@@ -261,13 +259,13 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
         lastError: null,
       };
       const events = yield* Queue.unbounded<
-        ProviderAdapter.ProviderAdapterV2Event,
-        ProviderAdapter.ProviderAdapterV2Error | Cause.Done
+        ProviderAdapter.ProviderAdapterEvent,
+        ProviderAdapter.ProviderAdapterError | Cause.Done
       >();
       const threads = new Map<string, ThreadRecord>();
       let active: ActiveTurn | undefined;
 
-      const emit = (event: ProviderAdapter.ProviderAdapterV2Event) =>
+      const emit = (event: ProviderAdapter.ProviderAdapterEvent) =>
         Queue.offer(events, event).pipe(Effect.asVoid);
       const updateSession = Effect.fnUntraced(function* (
         status: OrchestrationV2ProviderSession["status"],
@@ -687,7 +685,7 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
       });
 
       const startTurn = Effect.fn("FreehandAdapter.startTurn")(function* (
-        turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
+        turnInput: ProviderAdapter.ProviderAdapterTurnInput,
       ) {
         if (active !== undefined) return yield* protocolError("A Freehand turn is already running");
         const startedAt = yield* DateTime.now;
@@ -730,7 +728,7 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
       });
 
       const ensureThread = Effect.fn("FreehandAdapter.ensureThread")(function* (
-        threadInput: ProviderAdapter.ProviderAdapterV2EnsureThreadInput,
+        threadInput: ProviderAdapter.ProviderAdapterEnsureThreadInput,
       ) {
         const at = yield* DateTime.now;
         const existing =
@@ -786,7 +784,7 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
         protocolError("Freehand runs one message per process; send a new turn instead.");
 
       const interruptTurn = Effect.fn("FreehandAdapter.interruptTurn")(function* (
-        interruptInput: ProviderAdapter.ProviderAdapterV2InterruptInput,
+        interruptInput: ProviderAdapter.ProviderAdapterInterruptInput,
       ) {
         const turn = active;
         if (turn === undefined || turn.providerTurn.id !== interruptInput.providerTurnId) return;
@@ -795,7 +793,7 @@ export const makeFreehandAdapterV2 = Effect.fn("makeFreehandAdapterV2")(function
         yield* finishTurn(turn, "interrupted", undefined);
       });
 
-      const runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime = {
+      const runtime: ProviderAdapter.ProviderAdapterSessionRuntime = {
         instanceId: options.instanceId,
         driver: FREEHAND_PROVIDER,
         providerSessionId: session.id,
@@ -836,9 +834,6 @@ export const makeFreehandAdapterV2Driver = (): ProviderAdapterDriver<
   FreehandSettings,
   FreehandAdapterV2DriverEnv
 > => ({
-  driverKind: FREEHAND_PROVIDER,
-  configSchema: FreehandSettings,
-  defaultConfig: (): FreehandSettings => DEFAULT_FREEHAND_SETTINGS,
   create: Effect.fn("FreehandAdapterV2Driver.create")(
     function* (input: ProviderAdapterDriverCreateInput<FreehandSettings>) {
       const hostEnvironment = yield* HostProcess.Environment;

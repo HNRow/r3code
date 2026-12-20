@@ -163,14 +163,14 @@ export function SkillsSettingsScreen() {
         setRequest({
           targetKey,
           inventory: null,
-          error: formatEnvironmentQueryError(result.cause),
+          error: formatEnvironmentQueryError(result.cause, m),
         });
       }
     });
     return () => {
       active = false;
     };
-  }, [registry, environmentId, cwd, targetKey]);
+  }, [registry, environmentId, cwd, targetKey, m]);
 
   const refresh = () => setRefreshIndex((value) => value + 1);
   const inventory = request.targetKey === targetKey ? request.inventory : null;

@@ -1,4 +1,4 @@
-import { mFallback, type Msg } from "gt-react-native";
+import { mSource, type Msg } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { MessageResolver } from "../i18n/messages";
@@ -19,7 +19,7 @@ describe("composerChipSizeSuffix", () => {
   it("shows a file chip's size in the app language", () => {
     // 单测里 mock 的 msg 直接返回英文原文，这里按后缀换成法语单位。
     const french = ((message: string | Msg) =>
-      mFallback(message).replace(/ KB$/, " Ko").replace(/ MB$/, " Mo")) as MessageResolver;
+      mSource(message).replace(/ KB$/, " Ko").replace(/ MB$/, " Mo")) as MessageResolver;
     expect(composerChipSizeSuffix({ kind: "file", sizeBytes: 12 * 1024 }, french, "fr")).toBe(
       "12 Ko",
     );

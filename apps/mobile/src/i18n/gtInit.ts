@@ -1,5 +1,9 @@
 import { initializeGT } from "gt-react-native";
-import { createConditionStoreSingleton, WritableConditionStore } from "gt-i18n/internal";
+import {
+  ConditionStore,
+  createConditionStoreSingleton,
+  type ConfiguredLocale,
+} from "gt-i18n/internal";
 
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales";
 import de from "./translations/de.json";
@@ -41,17 +45,20 @@ initializeGT({
 // React Native 的 GTProvider 只把 locale 存进 React context，不注册全局 ConditionStore；
 // 而 t() 在 provider 外（原生 header/footer、模块作用域）也要读 locale。这里补一个全局 store，
 // 由 I18nProvider 在切换语言时调用 setGlobalLocale 同步。
-const globalConditionStore = createConditionStoreSingleton<WritableConditionStore>(
+const globalConditionStore = createConditionStoreSingleton<ConditionStore>(
   "GT condition store not initialized.",
 );
 // 单例 set 只在首次生效，之后再 set 会被静默忽略，所以之后只能原地 setLocale。
-globalConditionStore.setConditionStore(new WritableConditionStore({ locale: DEFAULT_LOCALE }));
+globalConditionStore.setConditionStore(
+  new ConditionStore({ locale: DEFAULT_LOCALE as ConfiguredLocale }),
+);
 
 export function setGlobalLocale(locale: string): void {
   // provider 之外没有 React context，组件外 t() 只能读这个全局单例。
-  const store = globalConditionStore.getConditionStore() as WritableConditionStore;
+  const store = globalConditionStore.getConditionStore() as ConditionStore;
   if (store.getLocale() === locale) return;
-  store.setLocale(locale);
+  store.setLocale(locale as ConfiguredLocale);
   // 某些配置顺序下 setLocale 会解析回默认语言；组件外 t() 只要语言本身，直接写回。
-  if (store.getLocale() !== locale) (store as unknown as { locale: string }).locale = locale;
+  if (store.getLocale() !== locale)
+    (store as unknown as { locale: ConfiguredLocale }).locale = locale as ConfiguredLocale;
 }

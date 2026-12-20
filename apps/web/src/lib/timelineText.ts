@@ -1,4 +1,5 @@
-import { msg, t } from "gt-react";
+import { msg } from "gt-react";
+import { t } from "../i18n/gt";
 
 // 服务端把这些英文原样写进事件记录（见 RestartContinuation / ProviderRuntimeRecoveryService），
 // 客户端只按整句查表翻译；provider 发来的通知原文不在表里，保持不动。
