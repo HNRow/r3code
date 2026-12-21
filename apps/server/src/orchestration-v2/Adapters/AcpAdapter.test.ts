@@ -3615,7 +3615,20 @@ describe("AcpAdapter", () => {
       }).pipe(Effect.provide(layerTest)),
   );
 
-  it.effect("delivers a follow-up the agent rejects while it is still processing", () =>
+  it.effect.each([
+    {
+      label: "oh-my-pi processing error",
+      error: EffectAcpErrors.AcpRequestError.internalError(
+        "Agent is already processing. Use steer() or followUp() to queue messages, or wait for completion.",
+      ),
+    },
+    {
+      label: "Kimi Code concurrent turn error",
+      error: EffectAcpErrors.AcpRequestError.invalidRequest(
+        "Invalid request: another turn is already in progress",
+      ),
+    },
+  ])("delivers a follow-up the agent rejects while busy ($label)", ({ error }) =>
     Effect.gen(function* () {
       let promptCalls = 0;
       const rejected = yield* Deferred.make<void>();
@@ -3623,15 +3636,7 @@ describe("AcpAdapter", () => {
         runtime: {
           onPrompt: () =>
             ++promptCalls === 2
-              ? Deferred.succeed(rejected, undefined).pipe(
-                  Effect.andThen(
-                    Effect.fail(
-                      EffectAcpErrors.AcpRequestError.internalError(
-                        "Agent is already processing. Use steer() or followUp() to queue messages, or wait for completion.",
-                      ),
-                    ),
-                  ),
-                )
+              ? Deferred.succeed(rejected, undefined).pipe(Effect.andThen(Effect.fail(error)))
               : Effect.succeed(END_TURN),
         },
       });
