@@ -1,3 +1,8 @@
+import * as References from "effect/References";
+import * as Tracer from "effect/Tracer";
+import { ASSET_ROUTE_PREFIX } from "./assets/AssetAccess.ts";
+import { ATTACHMENT_UPLOAD_ROUTE_PREFIX } from "./assets/AttachmentUpload.ts";
+import { WEBHOOK_ROUTE_PREFIX } from "./scheduledTasks/ScheduledTaskService.ts";
 import { expect, it } from "@effect/vitest";
 import { describe } from "vite-plus/test";
 import * as NodeUtil from "node:util";
@@ -19,21 +24,14 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
-import * as References from "effect/References";
-import * as Tracer from "effect/Tracer";
-import {
-  HttpBody,
-  HttpClient,
-  HttpClientRequest,
-  HttpClientResponse,
-  HttpPlatform,
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerResponse,
-} from "effect/http";
-import { ASSET_ROUTE_PREFIX } from "./assets/AssetAccess.ts";
-import { ATTACHMENT_UPLOAD_ROUTE_PREFIX } from "./assets/AttachmentUpload.ts";
-import { WEBHOOK_ROUTE_PREFIX } from "./scheduledTasks/ScheduledTaskService.ts";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as HttpPlatform from "effect/http/HttpPlatform";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import {
   injectMcpAppCsp,
@@ -42,7 +40,8 @@ import {
   injectMcpAppThemeBootstrap,
   MCP_APP_MAX_HTML_BYTES,
 } from "@t3tools/shared/mcpApp";
-import { AuthOrchestrationOperateScope, ORCHESTRATION_PROTOCOL_HEADER } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { ORCHESTRATION_PROTOCOL_HEADER } from "@t3tools/contracts/environment";
 import { layerOtlpSerialization } from "@t3tools/shared/observability";
 import {
   DESKTOP_READINESS_PROOF_PATH,
@@ -152,6 +151,17 @@ describe("workspace page preview responses", () => {
       expect(yield* read({ path: page, renderIntent: "file-preview", download: true })).toBe(html);
       expect(yield* read({ path: page })).toBe(html);
       expect(yield* read({ path: style, renderIntent: "file-preview" })).toBe("body{}");
+
+      const render = { path: page, htmlRenderScript: "<script>1</script>" };
+      const rendered = HttpServerResponse.toWeb(yield* assetFileResponse(render));
+      const ifNoneMatch = rendered.headers.get("etag")!;
+      expect(yield* Effect.promise(() => rendered.text())).toBe(html + render.htmlRenderScript);
+      const revalidate = (asset: Parameters<typeof assetFileResponse>[0]) =>
+        assetFileResponse(asset, undefined, undefined, "GET", false, { ifNoneMatch });
+      expect((yield* revalidate(render)).status).toBe(304);
+      expect(
+        (yield* revalidate({ ...render, htmlRenderScript: "<script>2</script>" })).status,
+      ).toBe(200);
     }).pipe(Effect.provide(layerFileResponse)),
   );
 });
@@ -199,6 +209,7 @@ describe("browser API CORS", () => {
       expect(allowedHeaders.has("dpop")).toBe(true);
       expect(allowedHeaders.has("if-none-match")).toBe(true);
       expect(allowedHeaders.has("if-modified-since")).toBe(true);
+      expect(allowedHeaders.has("range")).toBe(true);
 
       const getResponse = await handler(
         new Request("https://backend.example/api/environment", {
@@ -206,9 +217,12 @@ describe("browser API CORS", () => {
           headers: { origin: "https://app.t3.codes" },
         }),
       );
-      expect(getResponse.headers.get("access-control-expose-headers")?.toLowerCase()).toContain(
-        "etag",
-      );
+      const exposedHeaders = getResponse.headers
+        .get("access-control-expose-headers")
+        ?.toLowerCase();
+      expect(exposedHeaders).toContain("etag");
+      expect(exposedHeaders).toContain("content-range");
+      expect(exposedHeaders).toContain("content-encoding");
     } finally {
       await dispose();
     }

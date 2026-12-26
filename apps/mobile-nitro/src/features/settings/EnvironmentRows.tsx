@@ -1,3 +1,4 @@
+import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
 import { useAtomValue } from "@effect/atom-react";
 import {
   connectionCatalogDisplayUrl,
@@ -13,11 +14,9 @@ import {
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { Discovery, relayOfflineReasonMessage } from "@t3tools/client-runtime/relay";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  resolveEnvironmentMachineKind,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import * as Option from "effect/Option";
 import { msg, type Msg } from "gt-i18n";
 import { useState } from "react";
@@ -39,9 +38,9 @@ import {
 import { appAtomRegistry } from "../../state/registry.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
+import { Switch } from "../../ui/Switch.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { showAlert } from "../../ui/uikit.ts";
-import { Switch } from "./controls.tsx";
 import {
   connectionDiagnosis,
   connectionState,
@@ -49,16 +48,6 @@ import {
   phaseColor,
 } from "./environmentStatus.ts";
 import { openAccount } from "./T3ConnectProfilePage.tsx";
-
-export const MACHINE_SYMBOLS: Record<EnvironmentMachineKind, string> = {
-  server: "server.rack",
-  cloud: "cloud",
-  linux: "terminal",
-  desktop: "desktopcomputer",
-  laptop: "laptopcomputer",
-  "mac-mini": "macmini",
-  "mac-studio": "macstudio",
-};
 
 export function StatusDot(props: {
   readonly phase: EnvironmentConnectionPhase;
@@ -94,9 +83,9 @@ export function setEnvironmentPinned(environmentId: EnvironmentId, pinned: boole
 }
 
 const RELAY_REMOVAL_ACCOUNT_NOTE: Record<Discovery.RelayEnvironmentRegistration, string | Msg> = {
-  registered: msg`It stays on your ${{ connect: "T3 Connect" }} account and keeps its host space. Deregister it under ${{ account: "T3 Account" }} → ${{ connect: "T3 Connect" }} to free it.`,
-  unregistered: msg`It's no longer on your ${{ connect: "T3 Connect" }} account.`,
-  unknown: msg`This doesn't change your ${{ connect: "T3 Connect" }} account. To deregister it there, use ${{ account: "T3 Account" }} → ${{ connect: "T3 Connect" }}.`,
+  registered: msg`It stays on your ${{ connect: "R3 Connect" }} account and keeps its host space. Deregister it under ${{ account: "T3 Account" }} → ${{ connect: "R3 Connect" }} to free it.`,
+  unregistered: msg`It's no longer on your ${{ connect: "R3 Connect" }} account.`,
+  unknown: msg`This doesn't change your ${{ connect: "R3 Connect" }} account. To deregister it there, use ${{ account: "T3 Account" }} → ${{ connect: "R3 Connect" }}.`,
 };
 
 /** apps/mobile's onRemoveEnvironmentPress: confirms, and resolves whether it removed. */
@@ -447,6 +436,7 @@ export function ConnectionEnvironmentRow(props: {
         <Switch
           value={status.enabled}
           disabled={status.unsupported && !status.canRetry}
+          accessibilityTitle={label}
           onChange={(next) => setEnvironmentEnabled(environmentId, next)}
         />
         {!props.opensDetails ? (
@@ -479,7 +469,7 @@ export function ConnectionEnvironmentRow(props: {
           {relay ? (
             <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
               {m(
-                msg`Managed by ${{ product: "T3 Connect" }}. Tunnel details update automatically.`,
+                msg`Managed by ${{ product: "R3 Connect" }}. Tunnel details update automatically.`,
               )}
             </Text>
           ) : (
@@ -506,7 +496,7 @@ export function ConnectionEnvironmentRow(props: {
               >
                 <Icon name="checkmark" size={13} color={theme.primaryForeground} />
                 <Text fontSize={12} fontWeight="bold" color={theme.primaryForeground}>
-                  {m(msg("Save")).toLocaleUpperCase()}
+                  {m(msg("Save")).toUpperCase()}
                 </Text>
               </Pressable>
             )}
@@ -541,6 +531,8 @@ function CloudRowShell(props: {
   readonly traceId: string | null;
   readonly value: boolean;
   readonly disabled: boolean;
+  /** Ignores taps while the switch already shows the new value. */
+  readonly saving?: boolean;
   readonly onValueChange: (enabled: boolean) => void;
   readonly pinned?: boolean;
   readonly onTogglePinned?: () => void;
@@ -610,7 +602,13 @@ function CloudRowShell(props: {
           style={{ background: theme.iconMuted, opacity: 0.6 }}
         />
       ) : null}
-      <Switch value={props.value} disabled={props.disabled} onChange={props.onValueChange} />
+      <Switch
+        value={props.value}
+        disabled={props.disabled}
+        saving={props.saving === true}
+        accessibilityTitle={props.label}
+        onChange={props.onValueChange}
+      />
     </View>
   );
 }
@@ -713,6 +711,8 @@ function availablePresentation(
 function AvailableCloudRow(props: { readonly entry: AvailableRelay }) {
   const m = useMessages();
   const { entry } = props;
+  // Until the environment moves to the connected ones, or fails.
+  const [connecting, setConnecting] = useState(false);
   const presented = availablePresentation(entry, m);
   const status = Option.getOrNull(entry.status);
   return (
@@ -725,20 +725,22 @@ function AvailableCloudRow(props: { readonly entry: AvailableRelay }) {
       statusText={presented.statusText}
       failed={presented.error !== null && presented.phase !== "unsupported"}
       traceId={presented.traceId}
-      value={false}
+      value={connecting}
+      saving={connecting}
       disabled={presented.phase === "unsupported"}
       onValueChange={(enabled) => {
-        if (!enabled) return;
+        if (!enabled || connecting) return;
+        setConnecting(true);
         void connectRelayEnvironment(
           entry.environment.environmentId,
           entry.environment.label,
-        ).catch(
-          (error: unknown) =>
-            void showAlert(
-              mNow(msg("Could not connect")),
-              error instanceof Error ? error.message : String(error),
-            ),
-        );
+        ).catch((error: unknown) => {
+          setConnecting(false);
+          void showAlert(
+            mNow(msg("Could not connect")),
+            error instanceof Error ? error.message : String(error),
+          );
+        });
       }}
     />
   );
@@ -757,7 +759,7 @@ function Card(props: { readonly children: React.ReactNode; readonly padding?: nu
 }
 
 /**
- * apps/mobile's CloudEnvironmentRows: this device's T3 Connect environments, and (signed in) the
+ * apps/mobile's CloudEnvironmentRows: this device's R3 Connect environments, and (signed in) the
  * account's other linked machines, each switched on to add it here.
  */
 export function CloudEnvironmentRows(props: {
@@ -815,7 +817,7 @@ export function CloudEnvironmentRows(props: {
       {discoveryError !== null && !discovery.refreshing ? (
         <Card padding={20}>
           <Text fontSize={16} fontWeight="bold" color={theme.foreground}>
-            {m(msg`Could not load ${{ product: "T3 Connect" }} environments`)}
+            {m(msg`Could not load ${{ product: "R3 Connect" }} environments`)}
           </Text>
           <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
             {errorDisplayMessage(discoveryError, m) ?? discoveryError.message}

@@ -12,13 +12,13 @@ import {
 } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useEffectEvent, useState } from "react";
+import { AuthRelayWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthRelayWriteScope,
-  type EnvironmentId,
   connectReachabilityHelpUrl,
   formatConnectReachable,
-  resolveEnvironmentMachineKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import {
   connectionRoutes,
   hasSavedBearerRoute,
@@ -60,9 +60,12 @@ import {
 } from "~/versionSkew";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { useT3ConnectTurnOn } from "~/cloud/useT3ConnectTurnOn";
+import { accessSettingTarget, tunnelOffQuestion } from "@t3tools/client-runtime/access-settings";
+import { requestConfirmDialog } from "~/confirmDialog";
+import { useAccessSettingsEnvironment } from "./AccessSettingsSection";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
 import { usePrimaryCloudLinkState } from "~/cloud/cloudLinkState";
-import { t3ConnectMcpUrl } from "~/cloud/t3ConnectState";
+import { t3ConnectMcpUrl } from "@t3tools/client-runtime/t3-connect-state";
 import { useManagedTunnelUsage } from "~/cloud/managedRelayState";
 import { useT3ConnectAccountPage } from "../clerk/T3ConnectAccountPages";
 import { TunnelLimitAlert, TunnelUsageMeter, TunnelUsageMeterSkeleton } from "../cloud/TunnelUsage";
@@ -379,6 +382,7 @@ export function SavedBackendListRow({
               hostLabel={environment.label}
               diagnosis={diagnosis}
               onRetry={() => void retryNow(environmentId)}
+              reloadsToRetry={environment.connection.signInMissing === true}
               onAddRoute={relayOnly ? () => onAddRoute(environment) : null}
             />
           ) : null}
@@ -565,7 +569,7 @@ export function LocalEnvironmentMcpUrlRow({ entry }: { readonly entry: Connectio
         tunnelReachability?.status === "reachable"
           ? gt`Tunnel connected. Give this URL to a hosted agent, such as ChatGPT: ${{ url: mcpUrl }}`
           : tunnelReachability?.status === "unreachable"
-            ? gt`T3 Connect is unreachable right now, so a hosted agent can use this URL after the tunnel recovers: ${{ url: mcpUrl }}`
+            ? gt`R3 Connect is unreachable right now, so a hosted agent can use this URL after the tunnel recovers: ${{ url: mcpUrl }}`
             : tunnelAvailable
               ? gt`Give this URL to a hosted agent, such as ChatGPT: ${{ url: mcpUrl }}`
               : loopback
@@ -597,7 +601,7 @@ function CloudLinkSwitch({
   const gt = useGT();
   const control = (
     <Switch
-      aria-label={ariaLabel ?? gt`Enable T3 Connect`}
+      aria-label={ariaLabel ?? gt`Enable R3 Connect`}
       checked={checked}
       disabled={disabled}
       {...(onCheckedChange ? { onCheckedChange } : {})}
@@ -705,6 +709,11 @@ function ConfiguredCloudLinkRow({
     messages,
   );
   const turnOn = useT3ConnectTurnOn(environmentId);
+  const accessSettings = useAccessSettingsEnvironment(environmentId);
+  const tunnelOffBlocked =
+    accessSettings?.connection.throughTunnel === true
+      ? (accessSettingTarget("tunnel", accessSettings)?.blocked.off ?? null)
+      : null;
   // Turning on needs relay configuration permission; turning off works from anywhere.
   const showSwitch = turnOn.kind !== "on-host" || managedTunnelActive;
   const [isUpdating, setIsUpdating] = useState(false);
@@ -712,7 +721,7 @@ function ConfiguredCloudLinkRow({
 
   const disabledReason = canManageRelay
     ? null
-    : gt`Your session does not have permission to manage T3 Connect access.`;
+    : gt`Your session does not have permission to manage R3 Connect access.`;
   const isBusy = isUpdating || isUpdatingPreference;
   const switchDisabled =
     !canManageRelay ||
@@ -720,7 +729,7 @@ function ConfiguredCloudLinkRow({
     cloudLinkState.data === null ||
     cloudLinkState.isPending ||
     isBusy;
-  const configureReason = gt`This connection needs the relay configuration permission to configure T3 Connect.`;
+  const configureReason = gt`This connection needs the relay configuration permission to configure R3 Connect.`;
   const tunnelNeedsConfigure = needsRelayConfiguration({
     managedTunnel: !managedTunnelActive,
     publish: publishAgentActivity,
@@ -774,21 +783,34 @@ function ConfiguredCloudLinkRow({
 
   const updateManagedTunnel = async (enabled: boolean) => {
     if (!readEnvironmentScope(environmentId, AuthRelayWriteScope)) return;
+    const question =
+      enabled || accessSettings === undefined
+        ? null
+        : tunnelOffQuestion([accessSettings], messages);
+    if (question !== null) {
+      const confirmed = await requestConfirmDialog(`${question.title}\n${question.message}`, {
+        variant: "destructive",
+      });
+      if (confirmed !== true) return;
+    }
     setIsUpdating(true);
-    const ok = await reconcileCloudState({ managedTunnel: enabled, publish: publishAgentActivity });
+    const ok = await reconcileCloudState(
+      { managedTunnel: enabled, publish: publishAgentActivity },
+      !enabled && accessSettings?.connection.throughTunnel === true,
+    );
     if (ok) {
       toastManager.add({
         type: "success",
         title: enabled
-          ? gt`T3 Connect linked`
+          ? gt`R3 Connect linked`
           : publishAgentActivity
-            ? gt`T3 Connect tunnel disabled`
-            : gt`T3 Connect unlinked`,
+            ? gt`R3 Connect tunnel disabled`
+            : gt`R3 Connect unlinked`,
         description: enabled
-          ? gt`This environment is available through T3 Connect.`
+          ? gt`This environment is available through R3 Connect.`
           : publishAgentActivity
             ? gt`The managed tunnel was removed. Agent activity publishing stays on.`
-            : gt`This environment is no longer available through T3 Connect.`,
+            : gt`This environment is no longer available through R3 Connect.`,
       });
     }
     setIsUpdating(false);
@@ -822,7 +844,7 @@ function ConfiguredCloudLinkRow({
         type: "success",
         title: enabled ? gt`Webhooks held while offline` : gt`Webhooks no longer held`,
         description: enabled
-          ? gt`T3 Connect keeps webhook requests for up to 24 hours while this environment is offline.`
+          ? gt`R3 Connect keeps webhook requests for up to 24 hours while this environment is offline.`
           : gt`Requests to an offline environment now fail. Anything already held is still delivered.`,
       });
     }
@@ -838,18 +860,18 @@ function ConfiguredCloudLinkRow({
             connectDenial !== undefined && !managedTunnelActive
               ? connectDenial
               : signedOut
-                ? gt`Sign in to make this environment available to your other devices through T3 Connect.`
+                ? gt`Sign in to make this environment available to your other devices through R3 Connect.`
                 : linkRevoked
-                  ? gt`This environment was removed from T3 Connect. Turn it on to link it again.`
+                  ? gt`This environment was removed from R3 Connect. Turn it on to link it again.`
                   : managedTunnelActive
                     ? reachability?.status === "unreachable"
-                      ? gt`T3 Connect is on, but other devices cannot reach this environment.`
+                      ? gt`R3 Connect is on, but other devices cannot reach this environment.`
                       : reachability?.status === "reachable"
-                        ? gt`This environment is available to your other devices through T3 Connect.`
-                        : gt`T3 Connect is on. Reachability has not been checked yet.`
+                        ? gt`This environment is available to your other devices through R3 Connect.`
+                        : gt`R3 Connect is on. Reachability has not been checked yet.`
                     : managedTunnelOutOfSync
-                      ? gt`T3 Connect is out of sync. This environment is linked only to publish agent activity, so other devices cannot connect. Turn T3 Connect on to repair it.`
-                      : gt`Make this environment available to your other devices through T3 Connect.`
+                      ? gt`R3 Connect is out of sync. This environment is linked only to publish agent activity, so other devices cannot connect. Turn R3 Connect on to repair it.`
+                      : gt`Make this environment available to your other devices through R3 Connect.`
           }
           status={operationError ?? cloudLinkState.error ?? reachabilityStatus}
           managed={managedTunnelActive ? undefined : connectDenial}
@@ -859,8 +881,19 @@ function ConfiguredCloudLinkRow({
             ) : (
               <CloudLinkSwitch
                 checked={managedTunnelActive}
-                disabled={switchDisabled || tunnelNeedsConfigure}
-                disabledReason={disabledReason ?? (tunnelNeedsConfigure ? configureReason : null)}
+                disabled={
+                  switchDisabled ||
+                  tunnelNeedsConfigure ||
+                  (managedTunnelActive && tunnelOffBlocked !== null)
+                }
+                disabledReason={
+                  disabledReason ??
+                  (tunnelNeedsConfigure
+                    ? configureReason
+                    : managedTunnelActive && tunnelOffBlocked !== null
+                      ? messages(tunnelOffBlocked)
+                      : null)
+                }
                 onCheckedChange={(enabled) => void updateManagedTunnel(enabled)}
               />
             )
@@ -873,12 +906,12 @@ function ConfiguredCloudLinkRow({
       ) : linkRevoked ? (
         <SettingsRow
           title={setting("t3-connect").title}
-          description={gt`This environment was removed from T3 Connect. Run \`t3 connect link\` on the host to link it again.`}
+          description={gt`This environment was removed from R3 Connect. Run \`t3 connect link\` on the host to link it again.`}
         />
       ) : (
         <SettingsRow
           title={setting("t3-connect").title}
-          description={gt`Run \`t3 connect link\` on the host, then restart T3 Code there.`}
+          description={gt`Run \`t3 connect link\` on the host, then restart R3 Code there.`}
         />
       )}
       {signedOut && showSwitch ? null : (
@@ -887,7 +920,7 @@ function ConfiguredCloudLinkRow({
           description={
             signedOut
               ? gt`Sign in to send activity to mobile notifications and Live Activities.`
-              : gt`Send activity to mobile notifications and Live Activities without T3 Connect.`
+              : gt`Send activity to mobile notifications and Live Activities without R3 Connect.`
           }
           managed={connectDenial}
           control={
@@ -908,7 +941,7 @@ function ConfiguredCloudLinkRow({
       {managedTunnelActive && !signedOut ? (
         <SettingsRow
           title={setting("hold-webhooks-while-offline").title}
-          description={gt`Keep webhook requests for up to 24 hours while this environment is offline, then deliver them. Off: T3 Connect only forwards requests and stores nothing.`}
+          description={gt`Keep webhook requests for up to 24 hours while this environment is offline, then deliver them. Off: R3 Connect only forwards requests and stores nothing.`}
           managed={connectDenial}
           control={
             <CloudLinkSwitch
@@ -924,11 +957,11 @@ function ConfiguredCloudLinkRow({
       {managedTunnelActive && connectDeviceApproval ? (
         <SettingsRow
           title={setting("connect-device-approval").title}
-          description={gt`Devices that sign in to your T3 Connect account wait until someone already connected here approves them.`}
+          description={gt`Devices that sign in to your R3 Connect account wait until someone already connected here approves them.`}
           managed={connectDenial}
           control={
             <CloudLinkSwitch
-              ariaLabel={gt`Require approval for new T3 Connect devices`}
+              ariaLabel={gt`Require approval for new R3 Connect devices`}
               checked={connectDeviceApproval.required}
               disabled={!connectDeviceApproval.canManage}
               disabledReason={
@@ -969,7 +1002,7 @@ export function CloudLinkRow({
   if (!canReadRelay) {
     return (
       <SettingsRow
-        title={gt`T3 Connect`}
+        title={gt`R3 Connect`}
         description={gt`To edit these settings, pair this connection with both View relay and Manage relay permissions.`}
       />
     );
@@ -996,7 +1029,7 @@ function EmptyRemoteEnvironments({ cloudEnabled = true }: { readonly cloudEnable
         </EmptyTitle>
         <EmptyDescription>
           {cloudEnabled
-            ? gt`Click “Add environment” to pair another environment, or connect one from T3 Connect.`
+            ? gt`Click “Add environment” to pair another environment, or connect one from R3 Connect.`
             : gt`Click “Add environment” to pair another environment.`}
         </EmptyDescription>
       </EmptyHeader>

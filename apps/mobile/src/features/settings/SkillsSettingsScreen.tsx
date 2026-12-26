@@ -2,7 +2,7 @@ import { RegistryContext } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { filterSkillInventory } from "@t3tools/client-runtime/skillInventory";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
-import type { SkillInventory, SkillInventoryEntry } from "@t3tools/contracts";
+import type { SkillInventory, SkillInventoryEntry } from "@t3tools/contracts/skills";
 import { useContext, useEffect, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { useMessages } from "gt-react-native";

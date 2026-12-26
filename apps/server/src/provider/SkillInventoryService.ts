@@ -1,11 +1,10 @@
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ServerProvider, type ServerProviderSkill } from "@t3tools/contracts/server";
 import {
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderSkill,
   type SkillInventory,
   type SkillInventoryEntry,
   type SkillSource,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/skills";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";

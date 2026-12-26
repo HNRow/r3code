@@ -1,4 +1,4 @@
-import { MessageId, RunId } from "@t3tools/contracts";
+import { MessageId, RunId } from "@t3tools/contracts/baseSchemas";
 import { type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -84,7 +84,7 @@ describe("ThreadActivityAnnouncer", () => {
 
     expect(heard).toEqual([
       ["Working", ""],
-      ["Working", "T3 Code: Checking the repo"],
+      ["Working", "R3 Code: Checking the repo"],
       ["Working", "R3 Code: Checking the repo"],
       ["Working", "R3 Code: Checking the repo"],
       ["Needs approval", "Running rg"],

@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -36,7 +36,7 @@ export const ConnectionCatalogDocument = Schema.Struct({
   disabledEnvironmentIds: Schema.Array(EnvironmentId).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
-  // Environments removed on this device. T3 Connect does not add these back by itself.
+  // Environments removed on this device. R3 Connect does not add these back by itself.
   removedEnvironmentIds: Schema.optionalKey(Schema.Array(EnvironmentId)),
   pinnedEnvironmentIds: Schema.Array(EnvironmentId).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([])),
@@ -181,7 +181,7 @@ export function registerConnectionInCatalog(
   }
 }
 
-/** Records the removal, so T3 Connect discovery does not add the environment back. */
+/** Records the removal, so R3 Connect discovery does not add the environment back. */
 export function removeConnectionFromCatalog(
   document: ConnectionCatalogDocument,
   environmentId: EnvironmentId,

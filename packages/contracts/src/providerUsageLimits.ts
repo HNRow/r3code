@@ -19,6 +19,8 @@ export const ServerProviderUsageWindow = Schema.Struct({
   providerIds: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   usedPercent: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
   resetsAt: Schema.optional(IsoDateTime),
+  /** The account keeps working past this limit, at extra cost. */
+  overageAllowed: Schema.optional(Schema.Boolean),
   windowDurationMins: Schema.optional(NonNegativeInt),
 });
 export type ServerProviderUsageWindow = typeof ServerProviderUsageWindow.Type;
@@ -117,7 +119,7 @@ export const UsageLimitSourceSnapshot = Schema.Struct({
   checkedAt: IsoDateTime,
   accounts: ForwardCompatibleArray(UsageLimitSourceAccount),
   quotaAccounts: Schema.optional(ForwardCompatibleArray(HttpQuotaAccount)),
-  /** Hub provider names of enabled accounts that T3 Code cannot read. */
+  /** Hub provider names of enabled accounts that R3 Code cannot read. */
   unreadProviders: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   error: Schema.optional(TrimmedNonEmptyString),
 });

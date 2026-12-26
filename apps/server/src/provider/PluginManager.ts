@@ -1,4 +1,4 @@
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
   PluginInventory,
   PluginInventoryEntry,
@@ -6,7 +6,7 @@ import type {
   PluginMutationResult,
   PluginSetEnabledInput,
   PluginUninstallInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/plugins";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
-import { Argument, Flag } from "effect/cli";
+import * as Argument from "effect/cli/Argument";
+import * as Flag from "effect/cli/Flag";
 
 import type { RuntimeMode } from "../config.ts";
 
@@ -24,7 +25,7 @@ const hostFlag = Flag.String("host").pipe(
 );
 export const baseDirFlag = Flag.String("base-dir").pipe(
   Flag.withDescription(
-    "Explicit T3 Code data directory; runtime state is stored under userdata (equivalent to T3CODE_HOME).",
+    "Explicit R3 Code data directory; runtime state is stored under userdata (equivalent to T3CODE_HOME).",
   ),
   Flag.optional,
 );

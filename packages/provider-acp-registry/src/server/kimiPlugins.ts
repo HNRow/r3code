@@ -1,5 +1,8 @@
 import * as Net from "@t3tools/shared/Net";
-import { Effect, Fiber, Schema, Stream } from "effect";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Deferred from "effect/Deferred";
@@ -7,8 +10,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
-import type { PluginInventoryEntry, PluginScope, ProviderInstanceId } from "@t3tools/contracts";
-import { ProviderDriverKind } from "@t3tools/contracts";
+import type { PluginInventoryEntry, PluginScope } from "@t3tools/contracts/plugins";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ProviderPluginManagement } from "@t3tools/provider-core/server/driver";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 

@@ -1,4 +1,4 @@
-import type { EnvironmentCloudLinkStateResult } from "@t3tools/contracts";
+import type { EnvironmentCloudLinkStateResult } from "@t3tools/contracts/environmentHttp";
 import { describe, expect, it } from "vite-plus/test";
 
 import { resolveMcpGate } from "./mcpGate";
@@ -92,7 +92,7 @@ describe("resolveMcpGate", () => {
   });
 
   it.each([
-    ["no T3 Connect sign-in", { ...open, signedIn: false }, "sign-in"],
+    ["no R3 Connect sign-in", { ...open, signedIn: false }, "sign-in"],
     ["no tunnel", { ...open, linkState: { ...tunnel, managedTunnelActive: false } }, "turn-on"],
     [
       "an offline tunnel",

@@ -8,12 +8,12 @@ import {
   hasSavedBearerRoute,
   type EnvironmentConnectionPhase,
 } from "@t3tools/client-runtime/connection";
-import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ExecutionEnvironmentDescriptor,
-  resolveEnvironmentMachineKind,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  EnvironmentMachineKind,
+  ExecutionEnvironmentDescriptor,
+} from "@t3tools/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import { Pressable, type TextLayoutEvent, View } from "react-native";
@@ -163,7 +163,7 @@ function CloudEnvironmentRowsContent(
       !controller.relayDiscovery.isRefreshing ? (
         <View collapsable={false} className="gap-3 rounded-[24px] bg-grouped-card p-5">
           <Text className="text-base font-t3-bold text-foreground">
-            {gt`Could not load ${{ product: "T3 Connect" }} environments`}
+            {gt`Could not load ${{ product: "R3 Connect" }} environments`}
           </Text>
           <Text className="text-sm text-foreground-muted">{controller.relayDiscovery.error}</Text>
           {controller.relayDiscovery.errorTraceId ? (

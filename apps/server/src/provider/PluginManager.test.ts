@@ -2,8 +2,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
-import type { PluginInventoryEntry } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { PluginInventoryEntry } from "@t3tools/contracts/plugins";
 import type {
   ProviderInstance,
   ProviderPluginManagement,

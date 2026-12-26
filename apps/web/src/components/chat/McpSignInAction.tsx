@@ -1,10 +1,6 @@
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type McpStartupFailure,
-  type ProviderThreadId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { McpStartupFailure } from "@t3tools/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
 import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
@@ -74,7 +70,7 @@ export function McpSignInAction({
           />
           {canDismiss && settings != null && ownServer ? (
             <InlineButton
-              aria-label={gt`Turn off ${{ server }} for agents in T3 Code`}
+              aria-label={gt`Turn off ${{ server }} for agents in R3 Code`}
               onClick={(event) => {
                 event.stopPropagation();
                 void writeAgentMcpServerOff(

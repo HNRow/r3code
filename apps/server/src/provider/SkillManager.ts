@@ -1,4 +1,5 @@
-import { ProviderInstanceId, type SkillInventoryEntry } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type SkillInventoryEntry } from "@t3tools/contracts/skills";
 import type {
   ProviderInstance,
   ProviderSkillManagementTarget,

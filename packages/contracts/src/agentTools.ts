@@ -36,7 +36,7 @@ export const McpServerName = TrimmedNonEmptyString.check(
   Schema.isMaxLength(MCP_SERVER_NAME_MAX_CHARS),
   Schema.isPattern(MCP_SERVER_NAME_PATTERN),
   Schema.makeFilter((name: string) =>
-    RESERVED_MCP_SERVER_NAMES.has(name) ? `"${name}" is reserved for T3 Code.` : true,
+    RESERVED_MCP_SERVER_NAMES.has(name) ? `"${name}" is reserved for R3 Code.` : true,
   ),
 );
 export type McpServerName = typeof McpServerName.Type;
@@ -118,6 +118,8 @@ export type McpServerConfig = typeof McpServerConfig.Type;
 export const McpServerProjectOverride = Schema.Struct({
   enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   transport: Schema.optionalKey(McpServerTransport),
+  /** Whether the project's own command server starts with every session. Unset follows `eagerMcpServers`. */
+  eager: Schema.optionalKey(Schema.Boolean),
 });
 export type McpServerProjectOverride = typeof McpServerProjectOverride.Type;
 
@@ -160,6 +162,8 @@ export type ThreadToolOverrides = typeof ThreadToolOverrides.Type;
 export interface ResolvedMcpServer {
   readonly name: McpServerName;
   readonly transport: McpServerTransport;
+  /** A command server that starts with every session, not on first use. */
+  readonly eager?: boolean;
 }
 
 /** Variables as a provider needs them; a redacted value that never materialized is dropped. */

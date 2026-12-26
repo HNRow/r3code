@@ -6,15 +6,15 @@ import {
   instancesSharingConfigHome,
 } from "@t3tools/client-runtime/pluginInventory";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PluginInventory,
   PluginInventoryEntry,
   PluginMutationResult,
   PluginSetEnabledInput,
   PluginUninstallInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/plugins";
 import { RefreshCwIcon } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
 import { useMessages } from "gt-react";

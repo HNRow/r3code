@@ -1,11 +1,9 @@
-import {
-  HomeWidget,
-  HomeWidgetContent,
-  HomeWidgetId,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+import { HomeWidgetId } from "@t3tools/contracts/baseSchemas";
+import { HomeWidget, HomeWidgetContent } from "@t3tools/contracts/homeWidget";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as HomeWidgets from "../../../homeWidgets.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -23,7 +21,7 @@ const shared = {
 const WidgetSetTool = Tool.make("t3_widget_set", {
   ...shared,
   description:
-    "Create or update a widget the user can place on their phone's Home Screen with the T3 Code mobile app. Without `id`, creates one; with `id`, replaces that widget's title and elements. Gather the data first: text, gauges and lists are fixed until you set them again, for example from a scheduled task. Buttons open an https URL, send a prompt to this thread, or run a scheduled task. A `toggleable` list and a `counter` change on the phone and sync back, so call `t3_widget_list` before rewriting one. Tapping elsewhere opens this thread.",
+    "Create or update a widget the user can place on their phone's Home Screen with the R3 Code mobile app. Without `id`, creates one; with `id`, replaces that widget's title and elements. Gather the data first: text, gauges and lists are fixed until you set them again, for example from a scheduled task. Buttons open an https URL, send a prompt to this thread, or run a scheduled task. A `toggleable` list and a `counter` change on the phone and sync back, so call `t3_widget_list` before rewriting one. Tapping elsewhere opens this thread.",
   parameters: Schema.Struct({
     id: Schema.optionalKey(HomeWidgetId.annotate({ description: "Update this widget." })),
     ...HomeWidgetContent.fields,

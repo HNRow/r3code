@@ -5,9 +5,10 @@ import {
   runAtomCommand,
   atomCommandFailureMessage,
 } from "@t3tools/client-runtime/state/runtime";
-import { AuthOrchestrationOperateScope, type HomeWidget } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { HomeWidget } from "@t3tools/contracts/homeWidget";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 
@@ -33,7 +34,7 @@ export function HomeWidgetsScreen() {
       <Note>
         {m(
           msg(
-            "Ask an agent for a widget, such as “a widget with my open PRs”. Then add the T3 Code widget to your Home Screen and pick it.",
+            "Ask an agent for a widget, such as “a widget with my open PRs”. Then add the R3 Code widget to your Home Screen and pick it.",
           ),
         )}
       </Note>

@@ -1,4 +1,4 @@
-import type { SkillInventory, SkillInventoryEntry } from "@t3tools/contracts";
+import type { SkillInventory, SkillInventoryEntry } from "@t3tools/contracts/skills";
 import * as DateTime from "effect/DateTime";
 
 type SkillInventoryEntryDraft = Omit<SkillInventoryEntry, "instanceId" | "cwd" | "actions"> & {

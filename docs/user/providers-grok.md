@@ -1,34 +1,54 @@
 # Grok Build
 
-Run Grok Build locally in T3 Code through the bundled Cursor SDK.
+Run Grok Build locally in R3 Code through the bundled Cursor SDK.
 
 ## Prerequisites and sign-in
 
 - **Node.js 22.13+** on the environment's machine.
-- A **paid Grok Build plan** via browser sign-in or `CURSOR_API_KEY`.
-- Open **Settings → Providers → Grok Build** and choose **Sign in** (works on remote environments and configured mobile instances too).
+- A **paid Grok Build plan** via browser sign-in or an API key.
+- Open **Settings → Providers → Grok Build** and choose **Sign in** (works on remote environments and configured mobile instances too), or **Use API key**.
 
-Each Grok Build instance keeps its own login separate from the desktop app and CLI. A configured `CURSOR_API_KEY` overrides browser sign-in. **Change account** or **Sign out** stops running threads for that instance while keeping history (to revoke a key early, delete it in your account dashboard).
+Each Grok Build instance keeps its own login separate from the desktop app and CLI. An API key replaces browser sign-in until you remove it. **Switch account** or **Sign out** stops running threads for that instance while keeping history (to revoke a key early, delete it in your account dashboard).
 
 ## Upgrading
 
-Existing Cursor SDK threads, provider settings, and sign-in carry over. If you configure T3 Code with provider IDs, Grok Build still uses `cursor`. The SDK still uses `CURSOR_API_KEY` and the CLI still accepts `agent` commands.
+Existing Cursor SDK threads, provider settings, and sign-in carry over. If you configure R3 Code with provider IDs, Grok Build still uses `cursor`. The SDK still uses `CURSOR_API_KEY` and the CLI still accepts `agent` commands.
 
-Threads from the retired Grok Build ACP integration remain readable in T3 Code. To continue work, choose Grok Build or another provider. T3 Code can carry conversation context forward, while the new provider starts its own session. Set up Grok Build sign-in if you previously used the Grok CLI or `XAI_API_KEY` with the ACP integration.
+Threads from the retired Grok Build ACP integration remain readable in R3 Code. To continue work, choose Grok Build or another provider. R3 Code can carry conversation context forward, while the new provider starts its own session. Set up Grok Build sign-in if you previously used the Grok CLI or `XAI_API_KEY` with the ACP integration.
 
 ## Capabilities and limits
 
 - Supports streaming text, reasoning, tool activity, plans, image attachments, mid-turn text steering (steers with attachments or mode changes restart the run), and **Edit from here** / checkpoint rewind (rewinding to the first message starts a fresh session).
 - **Subagents**: `task` subagents appear as read-only child threads; message the parent thread to interact.
 - **Forking**: Uses a [portable handoff](./portable-handoffs.md) into a fresh Grok Build session.
-- **Cloud agents**: Not yet supported—runs operate locally in your T3 Code workspace.
+- **Cloud agents**: Not yet supported—runs operate locally in your R3 Code workspace.
 - **Permissions**: **Full access** disables the SDK's sandbox; restricted modes enable it. On Windows, the Cursor SDK has no filesystem sandbox, so **Auto** and **Supervised** run without filesystem isolation when the SDK's Auto-review is enabled, while **Auto-accept edits** cannot start on Windows.
+
+## Sandbox blocked on Ubuntu
+
+Ubuntu 23.10 and later use AppArmor to block the sandbox that restricted modes need, so turns fail with "Grok Build could not start its command sandbox on this host". Allow it once on the machine that runs R3 Code:
+
+1. Save this as `/etc/apparmor.d/t3-cursor-sandbox`:
+
+   ```text
+   abi <abi/4.0>,
+   include <tunables/global>
+
+   profile t3-cursor-sandbox /**/node_modules/@cursor/sdk-linux-*/bin/cursorsandbox flags=(unconfined) {
+     userns,
+   }
+   ```
+
+2. Load it: `sudo apparmor_parser -r /etc/apparmor.d/t3-cursor-sandbox`
+3. Restart R3 Code. Until then, turns keep failing.
+
+The profile keeps working after R3 Code updates and leaves Ubuntu's restriction on for other programs. It matches by path, so any program saved at a matching path is allowed too. To avoid the setup, use **Full access**, which runs without the sandbox.
 
 ## MCP servers and plugins
 
 The SDK loads MCP servers and plugins from `~/.cursor/mcp.json`, `~/.cursor/plugins`, and (in **Full access** only) the project's `.cursor/mcp.json`.
 
-Grok Build sign-in in T3 Code does not need a CLI. Only an OAuth MCP server needs one extra step: install the [Cursor Agent CLI](https://cursor.com/install), add the server to an `mcp.json` above, then log in from the project root before starting a session. `<server>` is the server's name in `mcp.json`:
+Grok Build sign-in in R3 Code does not need a CLI. Only an OAuth MCP server needs one extra step: install the [Cursor Agent CLI](https://cursor.com/install), add the server to an `mcp.json` above, then log in from the project root before starting a session. `<server>` is the server's name in `mcp.json`:
 
 ```bash
 agent mcp login <server>

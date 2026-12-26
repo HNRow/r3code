@@ -1,12 +1,13 @@
+import { AuthRelayReadScope, AuthRelayWriteScope } from "@t3tools/contracts/auth";
 import {
-  AuthRelayReadScope,
-  AuthRelayWriteScope,
   type EnvironmentConnectReachability,
   EnvironmentHttpApi,
   formatConnectReachable,
-  type RelayClientInstallProgressEvent,
-  type RelayClientInstallProgressStage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
+import type {
+  RelayClientInstallProgressEvent,
+  RelayClientInstallProgressStage,
+} from "@t3tools/contracts/relayClient";
 import { RelayOkResponse } from "@t3tools/contracts/relay";
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 import * as RelayClient from "@t3tools/shared/relayClient";
@@ -25,9 +26,14 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as References from "effect/References";
-import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
+import * as Prompt from "effect/cli/Prompt";
 import * as CliError from "effect/cli/CliError";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
@@ -211,11 +217,11 @@ function formatCloudStatus(
     status.desired && status.linked && !status.revoked
       ? undefined
       : !status.authenticated
-        ? `Run \`${commands.link}\` to authorize and enable T3 Connect.`
+        ? `Run \`${commands.link}\` to authorize and enable R3 Connect.`
         : status.revoked
           ? `Run \`${commands.link}\` to link this environment again.`
           : !status.desired
-            ? `Run \`${commands.link}\` to enable T3 Connect.`
+            ? `Run \`${commands.link}\` to enable R3 Connect.`
             : publishOnly
               ? "Start T3 to provision the environment link."
               : "Start T3 to provision the environment link and launch its managed tunnel.";
@@ -671,7 +677,7 @@ const connectLinkCommand = Command.make("link", {
             ? "publish agent activity (no managed tunnel)"
             : "make this machine reachable";
           const next = Option.isSome(running)
-            ? `A T3 Code server is already running. Restart it to ${purpose}: run \`${yield* resolveHostCliHint("service restart", flags.baseDir)}\` for the background service, or stop the server and start it again.`
+            ? `A R3 Code server is already running. Restart it to ${purpose}: run \`${yield* resolveHostCliHint("service restart", flags.baseDir)}\` for the background service, or stop the server and start it again.`
             : flags.publishOnly
               ? `Start T3 to ${purpose}.`
               : `Start the server with \`${yield* resolveHostCliHint("serve", flags.baseDir)}\` to ${purpose}.`;
@@ -709,7 +715,7 @@ const mcpUrlCommand = Command.make("url", {
       if (Option.isNone(running)) {
         return yield* new CliError.UserError({
           cause: "server-not-running",
-          userMessage: `No running T3 Code server uses ${config.baseDir}. Start T3 Code, then retry.`,
+          userMessage: `No running R3 Code server uses ${config.baseDir}. Start R3 Code, then retry.`,
         });
       }
       const { origin, connectTunnel } = running.value;
@@ -725,7 +731,7 @@ const mcpUrlCommand = Command.make("url", {
           (cause) =>
             new CliError.UserError({
               cause,
-              userMessage: "Could not reach the running T3 Code server.",
+              userMessage: "Could not reach the running R3 Code server.",
             }),
         ),
       );
@@ -740,15 +746,15 @@ const mcpUrlCommand = Command.make("url", {
       if (!connect && local.protocol !== "https:" && !loopback) {
         return yield* new CliError.UserError({
           cause: "no-mcp-url",
-          userMessage: "MCP sign-in requires HTTPS or localhost. Turn on T3 Connect and retry.",
+          userMessage: "MCP sign-in requires HTTPS or localhost. Turn on R3 Connect and retry.",
         });
       }
       if (!connect && loopback) {
         yield* Console.error(
-          "Only agents on this machine can reach this URL. Turn on T3 Connect for hosted agents.",
+          "Only agents on this machine can reach this URL. Turn on R3 Connect for hosted agents.",
         );
       } else if (connect && connectTunnel.unreachable) {
-        yield* Console.error("T3 Connect is unreachable. This URL will work when it recovers.");
+        yield* Console.error("R3 Connect is unreachable. This URL will work when it recovers.");
       }
       const url = connect ? `https://${connectTunnel.hostname}/mcp` : `${local.origin}/mcp`;
       yield* flags.json ? printJson({ url, connect }) : Console.log(url);

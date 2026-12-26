@@ -6,7 +6,8 @@ import * as Updates from "expo-updates";
 import { useAtomValue } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -218,7 +219,7 @@ function ConnectionTracesSetting() {
         <ConnectionTracesSwitch />
       </SettingsSection>
       <Text className="px-2 text-sm leading-normal text-foreground-muted">
-        {gt`When the app connects to a computer through ${{ product: "T3 Connect" }}, it sends the T3 Code team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.`}
+        {gt`When the app connects to a computer through ${{ product: "R3 Connect" }}, it sends the R3 Code team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.`}
       </Text>
     </View>
   );

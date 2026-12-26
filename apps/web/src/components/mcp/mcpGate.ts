@@ -1,13 +1,13 @@
 import type {
   EnvironmentCloudLinkStateResult,
   EnvironmentConnectReachability,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
 import type { Discovery } from "@t3tools/client-runtime/relay";
 import type { RelayManagedEndpoint } from "@t3tools/contracts/relay";
 
 import { mSource, msg } from "gt-react";
 
-import { isManagedTunnelActive, t3ConnectMcpUrl } from "~/cloud/t3ConnectState";
+import { isManagedTunnelActive, t3ConnectMcpUrl } from "@t3tools/client-runtime/t3-connect-state";
 import type { MessageResolver } from "~/i18n/messages";
 
 type Unreachable = Extract<EnvironmentConnectReachability, { readonly status: "unreachable" }>;
@@ -33,7 +33,7 @@ export type McpGate =
 
 export function resolveMcpGate(
   input: {
-    /** Undefined until T3 Connect sign-in has loaded. */
+    /** Undefined until R3 Connect sign-in has loaded. */
     readonly signedIn: boolean | undefined;
     readonly connected: boolean;
     /** The environment's `mcpApprovalCodes` capability; undefined until its config loads. */
@@ -43,7 +43,7 @@ export function resolveMcpGate(
     readonly linkStateError: string | null;
     /** A backend this device runs; its link state names its own tunnel. */
     readonly thisMachine: boolean;
-    /** The account's machines on T3 Connect, where a saved machine's address and health come from. */
+    /** The account's machines on R3 Connect, where a saved machine's address and health come from. */
     readonly relay:
       | { readonly status: "loading" | "failed" }
       | {
@@ -85,7 +85,7 @@ export function resolveMcpGate(
   if (!input.thisMachine) {
     if (relay.status === "loading") return { kind: "checking" };
     if (relay.status === "failed")
-      return { kind: "error", message: resolve(msg("Could not reach T3 Connect.")) };
+      return { kind: "error", message: resolve(msg("Could not reach R3 Connect.")) };
     if (endpoint === undefined) return { kind: "turn-on" };
   }
   const { reachability } = input;

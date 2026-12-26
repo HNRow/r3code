@@ -2,10 +2,10 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { runAtomCommand, type AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import { filterSkillInventory } from "@t3tools/client-runtime/skillInventory";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type {
-  EnvironmentId,
-  ServerProvider,
   SkillInstallInput,
   SkillInventory,
   SkillInventoryEntry,
@@ -13,7 +13,7 @@ import type {
   SkillSetEnabledInput,
   SkillSyncInput,
   SkillSyncResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/skills";
 import { Link } from "@tanstack/react-router";
 import { RefreshCwIcon } from "lucide-react";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";

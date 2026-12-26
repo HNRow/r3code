@@ -6,13 +6,13 @@ import {
   instancesSharingConfigHome,
 } from "@t3tools/client-runtime/pluginInventory";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
   PluginInventory,
   PluginInventoryEntry,
   PluginSetEnabledInput,
   PluginUninstallInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/plugins";
 import { useContext, useEffect, useState } from "react";
 import { Alert, Pressable, TextInput, View } from "react-native";
 import { useMessages } from "gt-react-native";

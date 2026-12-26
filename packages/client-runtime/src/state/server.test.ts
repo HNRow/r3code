@@ -1,17 +1,13 @@
 // oxlint-disable t3code/no-mock-soup-in-tests -- 该测试早于 Story 测试框架，继续使用现有 mock。
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  ProviderDriverKind,
-  type ProviderInstallState,
-  type ProviderSetupInput,
-  type SkillInventory,
-  UsageDay,
-  WS_METHODS,
-  type ServerConfig,
-  type ServerConfigStreamEvent,
-  type UsageSummary,
-} from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ProviderInstallState, ProviderSetupInput } from "@t3tools/contracts/providerSetup";
+import type { SkillInventory } from "@t3tools/contracts/skills";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import * as Atom from "effect/reactivity/Atom";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerConfig, ServerConfigStreamEvent } from "@t3tools/contracts/server";
+import { UsageDay, type UsageSummary } from "@t3tools/contracts/usage";
 import { describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import * as Cause from "effect/Cause";
@@ -23,8 +19,8 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { Atom, AtomRegistry } from "effect/reactivity";
-import { RpcClientError } from "effect/rpc";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Socket from "effect/socket/Socket";
 
 import {
@@ -36,6 +32,7 @@ import {
   nudgeReconnectDuringUpdateRestart,
   resolveServerUpdateProgressResult,
   serverUpdateStateAtom,
+  splitMoreInfoLink,
   validateServerUpdateReadyEvent,
   waitForDesktopUpdateTarget,
   createServerEnvironmentAtoms,
@@ -317,6 +314,35 @@ describe("server state projection", () => {
       });
     }),
   );
+
+  it("splits a trailing T3 docs More info link and rejects other or unsafe URLs", () => {
+    const url =
+      "https://github.com/pingdotgg/t3code/blob/main/docs/user/updating.md#update-refused-old-service-launcher";
+    expect(splitMoreInfoLink(`Server update failed: Restart first. More info: ${url}`)).toEqual({
+      text: "Server update failed: Restart first.",
+      moreInfoUrl: url,
+    });
+    expect(splitMoreInfoLink("Server update failed: Disk full.")).toEqual({
+      text: "Server update failed: Disk full.",
+      moreInfoUrl: null,
+    });
+    expect(splitMoreInfoLink("Failed. More info: javascript:alert(1)")).toEqual({
+      text: "Failed. More info: javascript:alert(1)",
+      moreInfoUrl: null,
+    });
+    expect(splitMoreInfoLink("Failed. More info: https://example.com/phish")).toEqual({
+      text: "Failed. More info: https://example.com/phish",
+      moreInfoUrl: null,
+    });
+    expect(
+      splitMoreInfoLink(
+        "Failed. More info: https://github.com/pingdotgg/t3code/blob/main/docs/../../evil",
+      ),
+    ).toEqual({
+      text: "Failed. More info: https://github.com/pingdotgg/t3code/blob/main/docs/../../evil",
+      moreInfoUrl: null,
+    });
+  });
 
   it("prefers an active session config over cache until a live event arrives", () => {
     const config = (source: string, serverVersion: string) =>

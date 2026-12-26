@@ -1,5 +1,7 @@
 // oxlint-disable t3code/no-mock-soup-in-tests -- 该测试早于 Story 测试框架，继续使用现有 mock。
-import { EnvironmentId, ProviderDriverKind, type AcpRegistrySearchAgent } from "@t3tools/contracts";
+import { type AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -75,6 +77,7 @@ function Step({
   const registry = useAcpRegistrySearch(environmentId, true);
   return (
     <AcpRegistrySearchStep
+      onLocalConfiguration={() => {}}
       environmentId={environmentId}
       registry={registry}
       providerInstances={
@@ -113,7 +116,7 @@ it("rechecks the grant before preparing an agent", async () => {
   await using _screen = await render(<Step onPrepared={onPrepared} />);
   state.canManage = false;
 
-  await page.getByRole("button", { name: "Add Gemini CLI" }).click();
+  await page.getByRole("button", { name: "Choose Gemini CLI" }).click();
 
   expect(state.prepare).not.toHaveBeenCalled();
   expect(onPrepared).not.toHaveBeenCalled();
@@ -148,10 +151,10 @@ it("leaves out Registry agents that R3 Code supports as their own providers", as
   };
   await using _screen = await render(<Step />);
 
-  expect(page.getByRole("button", { name: "Add Gemini CLI" }).query()).not.toBeNull();
-  expect(page.getByRole("button", { name: "Add Codex" }).query()).toBeNull();
-  expect(page.getByRole("button", { name: "Add Cursor" }).query()).toBeNull();
-  expect(page.getByRole("button", { name: "Add Grok Build" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Choose Gemini CLI" }).query()).not.toBeNull();
+  expect(page.getByRole("button", { name: "Choose Codex" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Choose Cursor" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Choose Grok Build" }).query()).toBeNull();
 });
 
 it("Escape in the search clears it without closing Add provider", async () => {

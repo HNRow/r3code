@@ -1,4 +1,4 @@
-import type { AuthClientMetadata, AuthPairingLink } from "@t3tools/contracts";
+import type { AuthClientMetadata, AuthPairingLink } from "@t3tools/contracts/auth";
 import { type M, mSource, msg } from "gt-react-native";
 
 export interface ConnectDeviceApprovalPrompt {
@@ -37,7 +37,7 @@ export function connectDeviceApprovalPrompts(
       pairingLinkId: link.id,
       title: m(msg("Approve this device?")),
       message: m(
-        msg`${{ device: describeConnectDevice(device, m) }} wants to connect to ${{ environment: input.environmentLabel }} through ${{ product: "T3 Connect" }}. It shows code ${{ code: verificationCode }}. Approve it only if that code matches.`,
+        msg`${{ device: describeConnectDevice(device, m) }} wants to connect to ${{ environment: input.environmentLabel }} through ${{ product: "R3 Connect" }}. It shows code ${{ code: verificationCode }}. Approve it only if that code matches.`,
       ),
     }));
 }
@@ -83,6 +83,15 @@ export function createApprovalPromptQueue<P extends { readonly pairingLinkId: st
         waiting.splice(index, 1);
         known.delete(prompt.pairingLinkId);
       }
+    },
+    /** Shows a prompt the user asked for: now, or right after the one on screen. */
+    open(prompt: P) {
+      if (showing?.prompt.pairingLinkId === prompt.pairingLinkId) return;
+      const index = waiting.findIndex((entry) => entry.pairingLinkId === prompt.pairingLinkId);
+      if (index >= 0) waiting.splice(index, 1);
+      known.add(prompt.pairingLinkId);
+      waiting.unshift(prompt);
+      next();
     },
     offer(prompts: ReadonlyArray<P>) {
       // Also re-shows a prompt deferred because another dialog took the screen.

@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type * as Effect from "effect/Effect";
 
 export interface ProviderMaintenanceCapabilities {
@@ -18,6 +18,8 @@ export interface ProviderMaintenanceCapabilities {
    */
   readonly refreshLatestVersionSource?: {
     readonly key: string;
+    /** The update lock of the installation `run` writes to. */
+    readonly lockKey: string;
     readonly run: Effect.Effect<void>;
   };
   /** Separates installer release channels that share an update command. */
@@ -31,7 +33,7 @@ export interface ProviderMaintenanceCapabilities {
   readonly commandPath?: string;
   /** Displayed for manual updates; never executed by R3 Code. */
   readonly manualCommand?: string;
-  /** Updates a runtime T3 Code installed itself, used when there is no `update` command. */
+  /** Updates a runtime R3 Code installed itself, used when there is no `update` command. */
   readonly managedUpdate?: ProviderMaintenanceManagedAction;
 }
 

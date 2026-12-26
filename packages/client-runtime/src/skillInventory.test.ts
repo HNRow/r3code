@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import * as Schema from "effect/Schema";
-import { SkillInventory } from "@t3tools/contracts";
+import { SkillInventory } from "@t3tools/contracts/skills";
 import { buildSkillInventory, filterSkillInventory } from "./skillInventory.ts";
 
 const decodeSkillInventory = Schema.decodeUnknownSync(SkillInventory);

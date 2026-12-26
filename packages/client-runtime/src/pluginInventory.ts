@@ -1,4 +1,5 @@
-import type { PluginInventory, PluginInventoryEntry, ProviderInstanceId } from "@t3tools/contracts";
+import type { PluginInventory, PluginInventoryEntry } from "@t3tools/contracts/plugins";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 /** Other instances that write the same provider config directory. */
 export function instancesSharingConfigHome(

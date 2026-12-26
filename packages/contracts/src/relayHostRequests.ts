@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 import { EnvironmentId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 /**
- * T3 Connect host requests: a machine without an account token asks to join an
+ * R3 Connect host requests: a machine without an account token asks to join an
  * account, and a signed-in device approves or rejects it. `linked` means the host
  * claimed the approval once. It never authorizes another link. Terminal states
  * never change again.
@@ -90,7 +90,11 @@ export const RelayHostRequestCreateProofPayload = Schema.Struct({
   action: Schema.Literal("create"),
   address: ShortText(320),
   managedTunnelsEnabled: Schema.Boolean,
-  reported: RelayHostRequestReported,
+  // The relay replaces an unusable name with "unknown" before it reaches clients.
+  reported: Schema.Struct({
+    ...RelayHostRequestReported.fields,
+    hostName: Schema.String.check(Schema.isMaxLength(128)),
+  }),
 });
 export type RelayHostRequestCreateProofPayload = typeof RelayHostRequestCreateProofPayload.Type;
 
@@ -173,6 +177,6 @@ export class RelayHostRequestRateLimitedError extends Schema.TaggedError<RelayHo
   { httpApiStatus: 429 },
 ) {
   override get message(): string {
-    return "Too many pending host requests for this address";
+    return "Too many host requests. Try again later.";
   }
 }

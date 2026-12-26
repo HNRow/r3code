@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ServerProviderAuth } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { type ServerProviderAuth } from "@t3tools/contracts/server";
 import type { FreehandSettings } from "../settings.ts";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
@@ -6,7 +7,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { ChildProcess } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
 
 import type { ProviderProbeResult } from "@t3tools/provider-core/server/snapshotProbe";
 import {
@@ -20,7 +21,8 @@ import {
   spawnAndCollect,
 } from "@t3tools/provider-core/server/snapshotProbe";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { type ModelCapabilities, type ServerProviderModel } from "@t3tools/contracts";
+import { type ModelCapabilities } from "@t3tools/contracts/model";
+import { type ServerProviderModel } from "@t3tools/contracts/server";
 
 const FREEHAND_DRIVER_KIND = ProviderDriverKind.make("freehand");
 const VERSION_PROBE_TIMEOUT_MS = 10_000;

@@ -1,6 +1,8 @@
-import { Effect, Option } from "effect";
-import type { PluginInventoryEntry, ProviderInstanceId } from "@t3tools/contracts";
-import { ProviderDriverKind } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import type { PluginInventoryEntry } from "@t3tools/contracts/plugins";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ProviderPluginManagement } from "@t3tools/provider-core/server/driver";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import type * as CodexSchema from "effect-codex-app-server/schema";

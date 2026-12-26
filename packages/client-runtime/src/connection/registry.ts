@@ -1,7 +1,7 @@
 import { routineSpan } from "@t3tools/shared/routineSpan";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
@@ -114,7 +114,7 @@ export class EnvironmentRegistry extends Context.Service<
     readonly start: Effect.Effect<void>;
     /**
      * Succeeds with `false` and changes nothing for a platform-managed environment. `adopt` is the
-     * `relayGeneration` of a T3 Connect listing: it skips an environment saved or removed here, or a
+     * `relayGeneration` of a R3 Connect listing: it skips an environment saved or removed here, or a
      * listing a later sign-out ended. `knownAddressOnly` fails like `assertKnownAddress`. Every
      * route takes the registration's label, the name its server reported.
      */
@@ -122,7 +122,7 @@ export class EnvironmentRegistry extends Context.Service<
       registration: ConnectionRegistration,
       options?: RegistrationOptions,
     ) => Effect.Effect<boolean, Persistence.ConnectionPersistenceError | ConnectionBlockedError>;
-    /** Counts sign-out cleanups, each of which ends the T3 Connect listings before it. */
+    /** Counts sign-out cleanups, each of which ends the R3 Connect listings before it. */
     readonly relayGeneration: Effect.Effect<number>;
     /**
      * Fails when the route would add a new address to a saved user environment. Pairing that does
@@ -528,6 +528,7 @@ export const make = Effect.gen(function* () {
     },
   ) =>
     Stream.suspend(() => {
+      // Only removal resets; a replacement supervisor for the same environment keeps cached state.
       // Stays set until `onRemoved` finishes so a rapid re-add that interrupts a pending reset
       // still runs `onRemoved` before starting the replacement supervisor's stream.
       let hadSupervisor = false;
@@ -550,7 +551,7 @@ export const make = Effect.gen(function* () {
           (previous, current) => Option.getOrNull(previous) === Option.getOrNull(current),
         ),
         Stream.switchMap((current) => {
-          if (hadSupervisor) needsReset = true;
+          if (hadSupervisor && Option.isNone(current)) needsReset = true;
           hadSupervisor = Option.isSome(current);
           const reset =
             needsReset && options?.onRemoved !== undefined

@@ -3,7 +3,8 @@ import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 const termWait = Duration.millis(1_500);
 const killWait = Duration.seconds(1);
@@ -53,7 +54,7 @@ export const terminateDevApps = Effect.fn("DevAppCleanup.terminateDevApps")(func
   const survivors = yield* waitForDevAppsGone(desktopDir, killWait);
   if (survivors.length > 0) {
     yield* Console.error(
-      `[dev-electron] could not stop T3 Code (Dev) pid ${survivors.join(", ")}; the next launch may lose the single-instance lock`,
+      `[dev-electron] could not stop R3 Code (Dev) pid ${survivors.join(", ")}; the next launch may lose the single-instance lock`,
     );
   }
 });

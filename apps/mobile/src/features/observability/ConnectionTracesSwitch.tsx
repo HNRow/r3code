@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 
@@ -32,7 +32,7 @@ async function applyConnectionTracesChange(
   if (value) setConnectionTracesEnabled(true);
 }
 
-/** The phone's T3 Connect connection traces, separate from crash reports. */
+/** The phone's R3 Connect connection traces, separate from crash reports. */
 export function ConnectionTracesSwitch() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences, { reportFailure: false });

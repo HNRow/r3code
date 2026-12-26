@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { PluginInventory, PluginInventoryEntry } from "@t3tools/contracts";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import type { PluginInventory, PluginInventoryEntry } from "@t3tools/contracts/plugins";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import {
   filterPluginEntries,

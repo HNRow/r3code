@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect } from "effect";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
-import type { SkillInventoryEntry } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { SkillInventoryEntry } from "@t3tools/contracts/skills";
 
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import {

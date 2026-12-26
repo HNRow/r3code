@@ -1,13 +1,9 @@
 // oxlint-disable t3code/no-mock-soup-in-tests -- 该测试早于 Story 测试框架，继续使用现有 mock。
 import { RegistryProvider } from "@effect/atom-react";
-import {
-  clientRpcRequiredScopes,
-  EnvironmentId,
-  ProjectId,
-  WS_METHODS,
-  type SkillInventory,
-  type SkillInventoryEntry,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { clientRpcRequiredScopes } from "@t3tools/contracts/clientRpcPermissions";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { type SkillInventory, type SkillInventoryEntry } from "@t3tools/contracts/skills";
 import { describe, expect, it, vi } from "vite-plus/test";
 import * as Cause from "effect/Cause";
 import { page, userEvent } from "vite-plus/test/browser";

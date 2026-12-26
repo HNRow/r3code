@@ -2,15 +2,13 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   PROVIDER_WORKSPACE_SNAPSHOT_TTL_MS,
-  ProviderDriverKind,
-  ProviderInstanceId,
   type ServerProvider,
   type ServerProviderSkill,
-  type SkillInventory,
-  type SkillInventoryEntry,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/server";
+import { type SkillInventory, type SkillInventoryEntry } from "@t3tools/contracts/skills";
 import type {
   ProviderInstance,
   ProviderWorkspaceSnapshot,

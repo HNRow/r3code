@@ -18,7 +18,9 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
@@ -84,7 +86,7 @@ const terminalStatusForRefusal = (
     : null;
 };
 
-/** True when this machine holds a T3 Connect link that was not revoked. */
+/** True when this machine holds a R3 Connect link that was not revoked. */
 export const isLinkedLocally = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const [linkedUser, revoked] = yield* Effect.all([
@@ -229,7 +231,7 @@ const signHostProof = Effect.fn("cloud.host_enrollment.sign_proof")(function* (
 
 const unreachable = (cause: unknown) =>
   new HostEnrollmentUnavailableError({
-    message: "Could not reach T3 Connect. Check this machine's network connection.",
+    message: "Could not reach R3 Connect. Check this machine's network connection.",
     cause,
   });
 
@@ -248,7 +250,7 @@ const postHostProof = Effect.fn("cloud.host_enrollment.post")(
         Effect.mapError(
           (cause) =>
             new HostEnrollmentUnavailableError({
-              message: "T3 Connect returned an unexpected response.",
+              message: "R3 Connect returned an unexpected response.",
               cause,
             }),
         ),
@@ -259,7 +261,7 @@ const postHostProof = Effect.fn("cloud.host_enrollment.post")(
     );
     if (response.status >= 500 || response.status === 408 || Option.isNone(decoded)) {
       return yield* new HostEnrollmentUnavailableError({
-        message: `T3 Connect is unavailable (HTTP ${response.status}). Retry later.`,
+        message: `R3 Connect is unavailable (HTTP ${response.status}). Retry later.`,
       });
     }
     const error = decoded.value;
@@ -344,14 +346,15 @@ export const createHostRequest = Effect.fn("cloud.host_enrollment.create")(funct
 });
 
 /**
- * One poll of the open request. Hands an approval challenge to `link` and returns whether to keep
- * polling. `link` marks the request linked through `activateHostRequest`.
+ * One poll of the open request. Hands an approval challenge to `link` and returns the request ID
+ * to keep polling, or null when nothing is left to poll. `link` marks the request linked through
+ * `activateHostRequest`.
  */
 export const stepHostEnrollment = Effect.fn("cloud.host_enrollment.step")(function* <E, R>(
   link: (record: LocalHostRequest, challenge: string) => Effect.Effect<unknown, E, R>,
 ) {
   const record = yield* readLocalHostRequest;
-  if (record === null || !isActiveHostRequestStatus(record.status)) return false;
+  if (record === null || !isActiveHostRequestStatus(record.status)) return null;
   const update = (patch: Parameters<typeof updateHostRequestIfCurrent>[1]) =>
     updateHostRequestIfCurrent(record.requestId, patch);
 
@@ -364,11 +367,11 @@ export const stepHostEnrollment = Effect.fn("cloud.host_enrollment.step")(functi
           terminal === null
             ? { lastError: error.message }
             : { status: terminal, lastError: `${error.message}. ${RETRY_HINT}` },
-        ).pipe(Effect.as(null));
+        ).pipe(Effect.as(terminal === null ? record.requestId : null));
       },
     }),
   );
-  if (view === null) return true;
+  if (view === null || typeof view === "string") return view;
 
   // The approval is spent. A failed install that still wrote the link counts; the normal startup
   // flow finishes the tunnel. Anything else needs a fresh request.
@@ -381,27 +384,28 @@ export const stepHostEnrollment = Effect.fn("cloud.host_enrollment.step")(functi
             lastError: `${record.lastError ?? "The approval was used, but this machine did not finish linking."} ${RETRY_HINT}`,
           },
     );
-    return false;
+    return null;
   }
   // Linked another way meanwhile. Withdraw so a later approval cannot link a second time.
   if (yield* isLinkedLocally) {
     yield* cancelHostRequest(record).pipe(Effect.ignore);
     yield* update({ status: "cancelled", lastError: "This machine is already linked." });
-    return false;
+    return null;
   }
   yield* update({ status: view.status, expiresAt: view.expiresAt, lastError: null });
-  if (view.challenge === null) return isActiveHostRequestStatus(view.status);
+  if (view.challenge === null)
+    return isActiveHostRequestStatus(view.status) ? record.requestId : null;
   const linked = yield* Effect.exit(link(record, view.challenge));
   if (linked._tag === "Failure") {
     const error = Cause.squash(linked.cause);
     yield* update({ lastError: error instanceof Error ? error.message : "Linking failed." });
-    yield* Effect.logWarning("T3 Connect host enrollment could not link yet", {
+    yield* Effect.logWarning("R3 Connect host enrollment could not link yet", {
       requestId: record.requestId,
       cause: linked.cause,
     });
-    return true;
+    return record.requestId;
   }
-  return false;
+  return null;
 });
 
 const FAST_POLL = Duration.seconds(10);
@@ -415,19 +419,30 @@ const FAST_POLL_WINDOW = Duration.minutes(30);
 export const runHostEnrollment = Effect.fn("cloud.host_enrollment.run")(function* <E, R>(
   link: (record: LocalHostRequest, challenge: string) => Effect.Effect<unknown, E, R>,
 ) {
+  let activeRequestId: string | null = null;
   let activeSince: number | null = null;
   while (true) {
-    const keepGoing = yield* stepHostEnrollment(link).pipe(
+    // `undefined`: the poll failed, so keep polling the same request.
+    const requestId = yield* stepHostEnrollment(link).pipe(
       Effect.catchCause((cause) =>
         Cause.hasInterrupts(cause)
           ? Effect.interrupt
-          : Effect.logWarning("T3 Connect host enrollment poll failed", { cause }).pipe(
-              Effect.as(true),
+          : Effect.logWarning("R3 Connect host enrollment poll failed", { cause }).pipe(
+              Effect.as(undefined),
             ),
       ),
     );
     const now = yield* Clock.currentTimeMillis;
-    activeSince = keepGoing ? (activeSince ?? now) : null;
+    if (requestId === null) {
+      activeRequestId = null;
+      activeSince = null;
+    } else if (requestId !== undefined && requestId !== activeRequestId) {
+      // A replacement request gets its own fast window.
+      activeRequestId = requestId;
+      activeSince = now;
+    } else {
+      activeSince ??= now;
+    }
     const fast = activeSince !== null && now - activeSince < Duration.toMillis(FAST_POLL_WINDOW);
     yield* Effect.sleep(fast ? FAST_POLL : SLOW_POLL);
   }

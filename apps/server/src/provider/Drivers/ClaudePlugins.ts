@@ -1,11 +1,9 @@
-import { Effect, Schema } from "effect";
-import type {
-  PluginInventoryEntry,
-  PluginScope,
-  ProviderInstanceId,
-  SkillInventoryEntry,
-} from "@t3tools/contracts";
-import { ProviderDriverKind } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import type { PluginInventoryEntry, PluginScope } from "@t3tools/contracts/plugins";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { SkillInventoryEntry } from "@t3tools/contracts/skills";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ProviderPluginManagement } from "@t3tools/provider-core/server/driver";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 
