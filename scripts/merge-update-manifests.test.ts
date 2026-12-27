@@ -49,10 +49,10 @@ releaseDate: '2026-03-07T10:36:07.540Z'
     assert.deepStrictEqual(
       merged.files.map((file) => file.url),
       [
-        "T3-Code-0.0.4-arm64.zip",
-        "T3-Code-0.0.4-arm64.dmg",
-        "T3-Code-0.0.4-x64.zip",
         "R3-Code-0.0.4-arm64.zip",
+        "R3-Code-0.0.4-arm64.dmg",
+        "R3-Code-0.0.4-x64.zip",
+        "R3-Code-0.0.4-x64.dmg",
       ],
     );
 

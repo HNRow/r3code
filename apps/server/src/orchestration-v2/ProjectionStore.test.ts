@@ -12806,9 +12806,11 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           `Expected 3 message PK seeks, got:\n${plan.join("\n")}`,
         );
         assert.equal(
-          plan.filter((detail) => /^SEARCH run USING INDEX \w+ \(run_id=\?\)/.test(detail)).length,
+          plan.filter((detail) =>
+            /^SEARCH run USING INDEX \w+ \((?:run_id|thread_id)=\?\)/.test(detail),
+          ).length,
           1,
-          `Expected 1 run_id seek, got:\n${plan.join("\n")}`,
+          `Expected 1 run index seek, got:\n${plan.join("\n")}`,
         );
         assert.equal(
           plan.filter((detail) =>
@@ -13163,9 +13165,11 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           `Expected 3 message PK seeks, got:\n${plan.join("\n")}`,
         );
         assert.equal(
-          plan.filter((detail) => /^SEARCH run USING INDEX \w+ \(run_id=\?\)/.test(detail)).length,
+          plan.filter((detail) =>
+            /^SEARCH run USING INDEX \w+ \((?:run_id|thread_id)=\?\)/.test(detail),
+          ).length,
           1,
-          `Expected 1 run_id seek, got:\n${plan.join("\n")}`,
+          `Expected 1 run index seek, got:\n${plan.join("\n")}`,
         );
         for (const detail of plan) {
           if (!/\bSCAN\b/.test(detail)) continue;

@@ -91,14 +91,21 @@ describe("Azure DevOps repository keys", () => {
   const registry = makeSourceControlDefinitionRegistry([definition]);
 
   it("gives a repository the same key over SSH as over HTTPS", () => {
-    for (const remote of [
-      "git@ssh.dev.azure.com:v3/T3Tools/Platform/T3Code",
-      "ssh://git@ssh.dev.azure.com:22/v3/T3Tools/Platform/T3Code",
-      "git@ssh.dev.azure.com:v3/T3Tools/Platform/R3Code",
-    ]) {
-      expect(registry.repositoryKeyFromRemote(remote), remote).toBe(
+    for (const [remote, key] of [
+      [
+        "git@ssh.dev.azure.com:v3/T3Tools/Platform/T3Code",
         "dev.azure.com/t3tools/platform/_git/t3code",
-      );
+      ],
+      [
+        "ssh://git@ssh.dev.azure.com:22/v3/T3Tools/Platform/T3Code",
+        "dev.azure.com/t3tools/platform/_git/t3code",
+      ],
+      [
+        "git@ssh.dev.azure.com:v3/T3Tools/Platform/R3Code",
+        "dev.azure.com/t3tools/platform/_git/r3code",
+      ],
+    ] as const) {
+      expect(registry.repositoryKeyFromRemote(remote), remote).toBe(key);
     }
   });
 

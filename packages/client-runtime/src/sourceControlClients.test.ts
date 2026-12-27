@@ -15,7 +15,7 @@ describe("sourceControlClients.parseChangeRequestUrl", () => {
   it("reads a GitHub pull request, lower-casing the repository", () => {
     expect(parse("https://github.com/T3Tools/R3Code/pull/123")).toEqual({
       host: "github.com",
-      repository: "t3tools/t3code",
+      repository: "t3tools/r3code",
       number: 123,
     });
   });
@@ -25,7 +25,7 @@ describe("sourceControlClients.parseChangeRequestUrl", () => {
       const url = `https://git.cafe/PingDotGG/R3Code/${path}/23897`;
       expect(parse(url), path).toEqual({
         host: "git.cafe",
-        repository: "pingdotgg/t3code",
+        repository: "pingdotgg/r3code",
         number: 23897,
       });
       expect(kindOf(url), path).toBe("gitcafe");
@@ -164,7 +164,7 @@ describe("sourceControlClients.parseCommitUrl", () => {
 });
 
 describe("sourceControlClients.isSameChangeRequest", () => {
-  const linked = "https://github.com/pingdotgg/t3code/pull/42";
+  const linked = "https://github.com/pingdotgg/r3code/pull/42";
 
   it("matches the same pull request whatever its case or trailing path", () => {
     expect(
@@ -199,11 +199,11 @@ describe("sourceControlClients.recognizeRemote", () => {
 describe("sourceControlClients repository keys", () => {
   // Persisted as `repositoryIdentity.canonicalKey` and in thread pull request keys.
   it.each([
-    ["git@github.com:T3Tools/R3Code.git", "github.com/t3tools/t3code"],
+    ["git@github.com:T3Tools/R3Code.git", "github.com/t3tools/r3code"],
     ["ssh://git@gitlab.company.com:2222/team/project.git", "gitlab.company.com/team/project"],
     [
       "git@ssh.dev.azure.com:v3/T3Tools/Platform/R3Code",
-      "dev.azure.com/t3tools/platform/_git/t3code",
+      "dev.azure.com/t3tools/platform/_git/r3code",
     ],
   ])("keys %s as %s", (remote, key) => {
     expect(sourceControlClients.repositoryKeyFromRemote(remote)).toBe(key);

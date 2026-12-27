@@ -84,7 +84,86 @@ function decodeEncoded(
   }
 }
 
+type MockMsg = {
+  readonly tree: string;
+  readonly values: Record<string, unknown>;
+  readonly formats: Record<string, unknown>;
+  readonly $_hash: string;
+  readonly context?: string;
+  readonly maxChars?: number;
+  readonly requiresReview?: boolean;
+};
+
+const isMockMsg = (value: unknown): value is MockMsg =>
+  typeof value === "object" &&
+  value !== null &&
+  !Array.isArray(value) &&
+  typeof (value as { tree?: unknown }).tree === "string" &&
+  typeof (value as { $_hash?: unknown }).$_hash === "string";
+
+const renderValue = (value: unknown) =>
+  value !== null && typeof value === "object" && !Array.isArray(value)
+    ? String(Object.values(value as Record<string, unknown>)[0] ?? "")
+    : String(value ?? "");
+
+const renderMockMsg = (message: MockMsg, overrides?: Record<string, unknown>): string => {
+  const variables = { ...message.values, ...overrides };
+  return message.tree.replace(/\{(\w+)\}/g, (match, key: string) =>
+    key in variables ? renderValue(variables[key]) : match,
+  );
+};
+
+const msg = (first: unknown, ...holes: ReadonlyArray<unknown>): unknown => {
+  if (typeof first === "string") return first;
+  if (Array.isArray(first))
+    return buildTemplate(first as unknown as TemplateStringsArray, holes, {});
+  const options = (first ?? {}) as Record<string, unknown>;
+  return (strings: TemplateStringsArray, ...nested: ReadonlyArray<unknown>) =>
+    buildTemplate(strings, nested, options);
+};
+
+const buildTemplate = (
+  strings: TemplateStringsArray,
+  holes: ReadonlyArray<unknown>,
+  options: Record<string, unknown>,
+): unknown => {
+  const context = typeof options.context === "string" ? options.context : undefined;
+  const maxChars = typeof options.maxChars === "number" ? options.maxChars : undefined;
+  const requiresReview =
+    typeof options.requiresReview === "boolean" ? options.requiresReview : undefined;
+  if (
+    holes.length === 0 &&
+    context === undefined &&
+    maxChars === undefined &&
+    requiresReview !== true
+  ) {
+    return strings[0];
+  }
+  const values: Record<string, unknown> = {};
+  let tree = strings[0] ?? "";
+  for (let index = 0; index < holes.length; index++) {
+    values[String(index)] = holes[index];
+    tree += `{${index}}` + (strings[index + 1] ?? "");
+  }
+  return {
+    tree,
+    values,
+    formats: {},
+    $_hash: `mock:${tree}`,
+    ...(context === undefined ? {} : { context }),
+    ...(maxChars === undefined ? {} : { maxChars }),
+    ...(requiresReview === undefined ? {} : { requiresReview }),
+  } satisfies MockMsg;
+};
+
 function identity(message: unknown, ...values: ReadonlyArray<unknown>): string {
+  if (isMockMsg(message)) {
+    const overrides =
+      values[0] !== null && typeof values[0] === "object" && !Array.isArray(values[0])
+        ? (values[0] as Record<string, unknown>)
+        : undefined;
+    return renderMockMsg(message, overrides);
+  }
   if (typeof message === "string") {
     const decoded = decodeEncoded(message);
     if (decoded) {
@@ -110,10 +189,7 @@ function identity(message: unknown, ...values: ReadonlyArray<unknown>): string {
       identity(text, ...inner)) as unknown as string;
   }
   const parts = message as ReadonlyArray<string>;
-  const render = (value: unknown) =>
-    value !== null && typeof value === "object" && !Array.isArray(value)
-      ? String(Object.values(value as Record<string, unknown>)[0] ?? "")
-      : String(value ?? "");
+  const render = renderValue;
   return parts.reduce((text, part, index) => text + part + render(values[index]), "");
 }
 
@@ -128,7 +204,7 @@ const plural = (variables: unknown, cases: Record<string, unknown>) => {
 const select = (variables: unknown, cases: Record<string, unknown>) =>
   identity(cases[firstValue(variables)] ?? cases.other ?? "");
 const part = identity;
-const isMsg = (value: unknown): value is string => typeof value === "string";
+const isMsg = (value: unknown): value is string => typeof value === "string" || isMockMsg(value);
 
 vi.mock("gt-react", () => ({
   GTProvider: (props: { readonly children?: unknown }) => props.children,
@@ -143,8 +219,15 @@ vi.mock("gt-react", () => ({
   isMsg,
   Select: (props: { readonly children?: unknown }) => props.children,
   getTranslationsSnapshot: async () => ({}),
-  msg: identity,
+  msg,
+  mSource: identity,
   decodeMsg: identity,
+  getMessages: async () => identity,
+  setLocale: async () => {},
+  onLocaleChange: () => () => {},
+  n: identity,
+  num: identity,
+  ordinal: identity,
   t: identity,
   T: (props: { readonly children?: unknown }) => props.children,
   Branch: (props: { readonly children?: unknown }) => props.children,
@@ -184,19 +267,29 @@ vi.mock("@generaltranslation/react-core/pure", () => ({
   setI18nStore: () => undefined,
   setReactI18nCache: () => undefined,
   t: identity,
-  msg: identity,
+  msg,
+  mSource: identity,
+  getGT: async () => identity,
+  getMessages: async () => identity,
   decodeMsg: (message: unknown) => message,
 }));
 
 vi.mock("gt-i18n", () => ({
   t: identity,
-  msg: identity,
+  msg,
   m: identity,
+  mSource: identity,
   mFallback: identity,
   part,
   plural,
   select,
   isMsg,
+  n: identity,
+  num: identity,
+  ordinal: identity,
+  getLocale: () => "en-US",
+  setLocale: async () => {},
+  onLocaleChange: () => () => {},
   decodeMsg: (message: unknown) => message,
   decodeOptions: () => undefined,
 }));

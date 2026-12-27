@@ -492,7 +492,7 @@ describe("issue toolkit handlers", () => {
           host: "github.com",
           scope: "t3tools/t3code",
           key: "7",
-          url: "https://github.com/T3Tools/T3Code/issues/7",
+          url: "https://github.com/T3Tools/R3Code/issues/7",
           alreadyLinked: false,
         });
         expect(yield* Ref.get(harness.links)).toEqual([
@@ -505,7 +505,7 @@ describe("issue toolkit handlers", () => {
               scope: "t3tools/t3code",
               key: "7",
             },
-            url: "https://github.com/T3Tools/T3Code/issues/7",
+            url: "https://github.com/T3Tools/R3Code/issues/7",
             displayKey: detail.displayKey,
             title: detail.title,
             source: "agent",

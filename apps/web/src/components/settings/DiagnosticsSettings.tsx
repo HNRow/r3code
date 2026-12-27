@@ -27,8 +27,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { useRef, useState, type ReactNode } from "react";
-import { msg, T, useMessages, Var } from "gt-react";
-import { useGT } from "~/i18n/gt";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import type { MessageResolver } from "../../i18n/messages";
 import * as DateTime from "effect/DateTime";
