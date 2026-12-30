@@ -17,7 +17,7 @@ import { useTheme } from "../../ui/theme.ts";
 import { optOutOfConnectOnboarding } from "./connectOnboarding.ts";
 import { CloudEnvironmentRows } from "./EnvironmentRows.tsx";
 
-/** apps/mobile's ConnectOnboardingRouteScreen: switch on the account's T3 Connect environments. */
+/** apps/mobile's ConnectOnboardingRouteScreen: switch on the account's R3 Connect environments. */
 export function ConnectOnboardingScreen() {
   const theme = useTheme();
   const m = useMessages();
@@ -39,7 +39,7 @@ export function ConnectOnboardingScreen() {
   // Saved before dismissing, so a quick sign-out and sign-in cannot outrun the write.
   const dontShowAgain = async () => {
     if (account !== null) await optOutOfConnectOnboarding(account.userId).catch(() => undefined);
-    navigation.goBack();
+    if (navigation.isFocused()) navigation.goBack();
   };
 
   return (
@@ -75,11 +75,11 @@ export function ConnectOnboardingScreen() {
             style={{ background: theme.groupedCard, cornerRadius: 24 }}
           >
             <Text fontSize={14} color={theme.muted} numberOfLines={0}>
-              {m(msg`Sign in to your T3 account to set up ${{ product: "T3 Connect" }}.`)}
+              {m(msg`Sign in to your T3 account to set up ${{ product: "R3 Connect" }}.`)}
             </Text>
           </View>
         ) : (
-          <CloudEnvironmentRows key="environments" connected={cloud} showHeader={false} />
+          <CloudEnvironmentRows key="environments" connected={cloud} />
         )}
         {account === null ? null : (
           <View key="opt-out" layout={{ alignItems: "center" }}>

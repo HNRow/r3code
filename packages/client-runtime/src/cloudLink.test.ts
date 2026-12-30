@@ -68,6 +68,7 @@ function layerRegistry() {
         subscribeServerConfig: (input = {}) => client.subscribeServerConfig(input),
         ready: Effect.void,
         probe: Effect.void,
+        socketOpened: Effect.void,
         inboundFrames: Effect.succeed(0),
         awaitingReply: Effect.succeed(false),
         closed: Effect.never,
@@ -215,7 +216,7 @@ describe("unlinkEnvironmentFromCloud", () => {
       ),
     );
 
-  it.effect("removes the link from T3 Connect when the tunnel closes before it can answer", () =>
+  it.effect("removes the link from R3 Connect when the tunnel closes before it can answer", () =>
     Effect.gen(function* () {
       const requested: string[] = [];
       vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {

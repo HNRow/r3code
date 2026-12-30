@@ -13,12 +13,15 @@ export interface CascadeLayer {
   readonly headSha: string;
 }
 
+const layersRebased = (completed: number) =>
+  `${completed} ${completed === 1 ? "layer was" : "layers were"} rebased`;
+
 export class GitHubStackRebaseConflictError extends Schema.TaggedError<GitHubStackRebaseConflictError>()(
   "GitHubStackRebaseConflictError",
   { number: Schema.Int, completed: Schema.Int },
 ) {
   override get message(): string {
-    return `PR #${this.number} conflicts with the layer below it. ${this.completed} layers were rebased; resolve #${this.number} with \`gh stack rebase\` and push.`;
+    return `PR #${this.number} conflicts with the layer below it. ${layersRebased(this.completed)}; resolve #${this.number} with \`gh stack rebase\` and push.`;
   }
 }
 
@@ -27,7 +30,7 @@ export class GitHubStackRebaseGitError extends Schema.TaggedError<GitHubStackReb
   { step: Schema.String, number: Schema.Int, completed: Schema.Int, cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return `Stack rebase stopped at PR #${this.number} while ${this.step}. ${this.completed} layers were rebased.`;
+    return `Stack rebase stopped at PR #${this.number} while ${this.step}. ${layersRebased(this.completed)}.`;
   }
 }
 
@@ -74,7 +77,7 @@ export const cascadeRebaseStack = Effect.fn("cascadeRebaseStack")(function* (inp
     GIT_CONFIG_VALUE_1: "R3 Code",
     GIT_CONFIG_KEY_2: "user.email",
     GIT_CONFIG_VALUE_2: "noreply@t3.codes",
-    // Commits are made as T3 Code, which the user's signing key cannot sign for.
+    // Commits are made as R3 Code, which the user's signing key cannot sign for.
     GIT_CONFIG_KEY_3: "commit.gpgsign",
     GIT_CONFIG_VALUE_3: "false",
   };

@@ -111,6 +111,7 @@ import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 import * as Headers from "effect/http/Headers";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -147,6 +148,7 @@ import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
+import * as ServerSelfUpdate from "./cloud/selfUpdate.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as SessionStore from "./auth/SessionStore.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
@@ -443,6 +445,7 @@ const makeLayerConfigSources = () => {
   );
   const platform = Layer.mergeAll(
     FeatureFlags.layer,
+    ServerSelfUpdate.layerRefusedUpdates,
     McpProviderSessions.layer,
     EventLoopMonitor.layer,
     Keybindings.layer,
@@ -486,6 +489,7 @@ const makeLayerConfigSources = () => {
     Layer.succeed(
       DirectEndpoints.DirectEndpoints,
       DirectEndpoints.DirectEndpoints.of({
+        subscribeChanges: Effect.succeed(Stream.empty),
         resolveAvailable: () => Effect.succeed([]),
         resolve: () => Effect.succeed([]),
       }),
@@ -522,7 +526,7 @@ const layerServerConfigRpcServices = (id: string, analytics = makeTestAnalytics(
           label: id,
           platform: { os: "linux", arch: "x64" },
           serverVersion: "1.0.0",
-          capabilities: { repositoryIdentity: false },
+          capabilities: { repositoryIdentity: false, serverUpdateStaging: true },
         }),
       }),
     ),
@@ -1783,9 +1787,8 @@ it.live.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
           }),
       );
       client.stdin.write("\n");
-      assert.equal(yield* Queue.take(pongs), "plain");
-      const compressed = yield* Queue.take(pongs).pipe(Effect.timeoutOption("2 seconds"));
-      assert.equal(Option.getOrUndefined(compressed), "permessage-deflate");
+      const blocked = yield* takePongs.pipe(Effect.timeoutOption("2 seconds"));
+      assert.deepEqual(Option.getOrUndefined(blocked), ["permessage-deflate", "plain"]);
     }).pipe(Effect.scoped),
 );
 
@@ -1876,6 +1879,7 @@ it.effect.each([
         Layer.succeed(
           DirectEndpoints.DirectEndpoints,
           DirectEndpoints.DirectEndpoints.of({
+            subscribeChanges: Effect.succeed(Stream.empty),
             resolveAvailable: () =>
               Effect.suspend(() => {
                 resolveAvailableCalls += 1;
@@ -2109,6 +2113,7 @@ it.effect(
         Layer.succeed(
           DirectEndpoints.DirectEndpoints,
           DirectEndpoints.DirectEndpoints.of({
+            subscribeChanges: Effect.succeed(Stream.empty),
             resolveAvailable: () => Effect.succeed(bound),
             resolve: () => Deferred.await(finishDirect).pipe(Effect.as(endpoints)),
           }),
@@ -2199,6 +2204,15 @@ it.effect(
       assert.equal(recovered.config.scratchWorkspaceRoot, "/t3/scratch");
       assert.deepEqual(recovered.config.observability.telemetry, off);
       assert.isFalse(recovered.config.observability.relayTracingAllowed);
+      yield* acknowledge;
+
+      const refusedUpdates = [{ targetVersion: "1.1.0", reason: "old launcher" }];
+      yield* SubscriptionRef.set(yield* ServerSelfUpdate.RefusedUpdates, refusedUpdates);
+      assert.deepEqual(yield* Queue.take(responses), {
+        version: 1,
+        type: "discoveryUpdated",
+        payload: { refusedUpdates },
+      });
       yield* acknowledge;
 
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
@@ -5103,7 +5117,6 @@ import * as FeedbackStore from "./feedback/FeedbackStore.ts";
 import * as GuestShareService from "./guest/GuestShareService.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
-import * as ServerSelfUpdate from "./cloud/selfUpdate.ts";
 import * as NpmRelease from "./cloud/npmRelease.ts";
 import * as SourceControlDiscovery from "./sourceControl/SourceControlDiscovery.ts";
 import * as SourceControlRepositoryService from "./sourceControl/SourceControlRepositoryService.ts";

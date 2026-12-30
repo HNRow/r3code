@@ -26,8 +26,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnNextLayout
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -184,14 +182,11 @@ class HybridT3Clerk : HybridT3ClerkSpec() {
     dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     dialog.setOnShowListener {
       val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return@setOnShowListener
-      // Material keeps an expanded sheet below the status bar, so it fills the space under it.
-      val decor = activity.window.decorView
-      val statusBar = ViewCompat.getRootWindowInsets(decor)?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
-      sheet.layoutParams.height = decor.height - statusBar
+      sheet.layoutParams.height = AndroidNavigationChrome.fullSheetHeight(activity)
       sheet.requestLayout()
       sheet.doOnNextLayout(AndroidNavigationChrome::styleSheetSurface)
-      dialog.behavior.skipCollapsed = true
       dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+      AndroidNavigationChrome.easeSheetDismissal(sheet, dialog.behavior)
     }
     dialog.setOnDismissListener {
       store.clear()
@@ -261,7 +256,7 @@ class HybridT3Clerk : HybridT3ClerkSpec() {
 }
 
 /**
- * Sign-in until a session exists, then the profile with a T3 Connect row. Signing out from the
+ * Sign-in until a session exists, then the profile with a R3 Connect row. Signing out from the
  * profile closes the sheet instead of flashing the sign-in form, like iOS's AccountSheet.
  */
 @Composable
@@ -286,7 +281,7 @@ private fun AccountSheet(
     UserProfileView(
       clerkTheme = theme,
       customRows = if (connectPage == null) emptyList() else listOf(
-        UserProfileCustomRow(routeKey = CONNECT_ROUTE, title = "T3 Connect", icon = UserProfileRowIcon.Resource(globe)),
+        UserProfileCustomRow(routeKey = CONNECT_ROUTE, title = "R3 Connect", icon = UserProfileRowIcon.Resource(globe)),
       ),
       customDestination = { routeKey -> if (routeKey == CONNECT_ROUTE) HostedPage(connectPage) },
       isDismissible = true,

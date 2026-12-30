@@ -120,6 +120,7 @@ const TARGET = new PrimaryConnectionTarget({
 function session(client: WsRpcProtocolClient): RpcSession {
   return {
     client,
+    socketOpened: Effect.void,
     initialConfig: Effect.succeed(CONFIG),
     subscribeServerConfig: (input = {}) => client.subscribeServerConfig(input),
     ready: Effect.void,

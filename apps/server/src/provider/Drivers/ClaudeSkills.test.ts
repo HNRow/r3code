@@ -195,7 +195,7 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      // Real path: macOS temp dirs sit behind a /var -> /private/var symlink.
+      // Canonicalize the temp root so workspace matches realPath(cwd) while aliasedWorkspace stays a symlink.
       const tempDir = yield* fs.realPath(
         yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-skills-" }),
       );

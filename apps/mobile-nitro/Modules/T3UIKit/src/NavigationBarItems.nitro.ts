@@ -57,7 +57,7 @@ export declare class NavigationBarItems extends View {
   menuTitle: string | undefined;
   /** A leading-aligned title in place of the centred one, like apps/mobile's tab roots. */
   leadingTitle: string | undefined;
-  /** Draws `leadingTitle` as the T3 Code wordmark: the first word bold, the rest secondary. */
+  /** Draws `leadingTitle` as the R3 Code wordmark: the first word bold, the rest secondary. */
   leadingTitleBrand: boolean;
   /** A second line under `leadingTitle`, e.g. a thread's project and machine. */
   leadingSubtitle: string | undefined;
@@ -91,7 +91,10 @@ export declare class NavigationBarItems extends View {
   setOnSearchActiveChanged(listener: ((active: boolean) => void) | undefined): void;
   /** Called with the field's text when the keyboard's Search key is pressed. */
   setOnSearchSubmitted(listener: ((text: string) => void) | undefined): void;
-  /** Fills the open search field with `text`, which then reports it like typing would. */
+  /**
+   * Fills the search field with `text`, which then reports it like typing would. A closed Android
+   * field takes and reports it on opening.
+   */
   setSearchText(text: string): void;
   setOnFilterSelected(listener: ((id: string) => void) | undefined): void;
   setOnActionSelected(listener: ((id: string) => void) | undefined): void;
